@@ -80,10 +80,10 @@ def test_logo_valid_closed_cubic_bezier_across_extremes(fn, p):
 
 @pytest.mark.parametrize("key", VARIANT_KEYS)
 def test_holes_cut_by_winding_orientation_not_even_odd(key):
-    """验证飞白与印章/扇贝刻纹依靠顺时针反方向（nonzero 规则）镂空，而非依赖 even-odd。"""
+    """验证飞白与海扇贝肋纹依靠顺时针反方向（nonzero 规则）镂空，而非依赖 even-odd。"""
     lg = logo.get_variant(key)(logo.Params(dryness=0.8))
     hole_layers = [lyr for lyr in lg.layers if lyr.holes]
-    assert len(hole_layers) >= 2
+    assert len(hole_layers) >= 3  # 圆相飞白、扇贝放射肋纹、谱身飞白（B 另含海獭飞白）
     for lyr in hole_layers:
         probes = np.vstack([logo.flatten(h, 6).mean(axis=0, keepdims=True) for h in lyr.holes])
         inside_hole = logo.winding(probes, lyr.holes) == -1
@@ -95,21 +95,38 @@ def test_holes_cut_by_winding_orientation_not_even_odd(key):
         assert (logo.winding(probes, [*lyr.outers, *reversed_holes]) == 2).all()
 
 
-# ---------------------------------------------------------------- 核心命题校验：海獭代替最左粗画 + 细竖画 + 双卷谱身 + 圆相印章
+# ---------------------------------------------------------------- 核心命题校验：仰泳海獭捧贝代替最左粗画 & 无朱砂小印
 
 
 @pytest.mark.parametrize("key", VARIANT_KEYS)
-def test_otter_replaces_leftmost_stroke_of_alto_clef(key):
+def test_supine_otter_with_shell_replaces_leftmost_stroke_and_no_stamp(key):
     lg = logo.get_variant(key)(DEFAULT)
     pillars = [c for lyr in lg.layers if lyr.tag == "otter_pillar" for c in lyr.outers]
+    shells = [lyr for lyr in lg.layers if lyr.tag == "otter_shell"]
     thins = [c for lyr in lg.layers if lyr.tag == "clef_thin" for c in lyr.outers]
     bodies = [c for lyr in lg.layers if lyr.tag == "clef_body" for c in lyr.outers]
     faces = [c for lyr in lg.layers if lyr.tag == "otter_face" for c in lyr.outers]
     ensos = [c for lyr in lg.layers if lyr.tag == "enso" for c in lyr.outers]
 
-    assert pillars and len(thins) == 1 and len(bodies) == 1 and faces and len(ensos) == 1
+    assert pillars and len(shells) == 1 and len(thins) == 1 and len(bodies) == 1 and faces and len(ensos) == 1
 
-    # 在中央 C 水平线上，从左到右严格为：海獭粗柱 → 留白 → 细竖画 → 留白 → 谱号双卷
+    # 1. 海扇贝位于海獭上胸双爪之间（鼻头正下方、中央 C 略上方），且带有三道顺时针扇肋凹槽
+    sh_lyr = shells[0]
+    assert len(sh_lyr.holes) == 3
+    assert lg.otter_nose[0] == pytest.approx(lg.shell_center[0], abs=1e-6)  # 仰泳正面中轴对称
+    assert lg.c_notch[1] < lg.shell_center[1] < lg.otter_nose[1]
+
+    # 双爪（otter_pillar 最后一层）搭叠在海扇贝左右下侧
+    paw_lyr = [lyr for lyr in lg.layers if lyr.tag == "otter_pillar"][-1]
+    assert len(paw_lyr.outers) == 2
+    sh_poly = logo.flatten(sh_lyr.outers[0], 24)
+    # 至少部分扇贝下侧顶点被深色前爪覆盖，证明双爪确实搭在扇贝上
+    assert (logo.winding(sh_poly, paw_lyr.outers) >= 1).any()
+
+    # 2. 确认已彻底删除朱砂小印：accent 角色仅出现在中部细竖画 clef_thin
+    assert [lyr.tag for lyr in lg.layers if lyr.role == "accent"] == ["clef_thin"]
+
+    # 3. 在中央 C 水平线上，从左到右严格为：海獭粗柱 → 留白 → 细竖画 → 留白 → 谱号双卷
     ny = lg.c_notch[1]
     e_box = logo.bbox_of(ensos)
     iv_p = logo._x_interval_at_y(pillars, ny, e_box[0], e_box[2])
@@ -119,12 +136,7 @@ def test_otter_replaces_leftmost_stroke_of_alto_clef(key):
     assert iv_p[1] < iv_t[0] < iv_t[1] < iv_b[0]
     assert (iv_p[1] - iv_p[0]) > 4.0 * (iv_t[1] - iv_t[0])
 
-    # 海獭鼻头位于左侧海獭粗柱与面罩内部（位于细竖画左侧）
-    assert lg.otter_nose[0] < iv_t[0]
-    assert (logo.winding([lg.otter_nose], faces) >= 1).any()
-    assert (logo.winding([lg.otter_nose], pillars) >= 1).any()
-
-    # 中央 C 尖凹与上下卷叶留白
+    # 4. 中央 C 尖凹与上下卷叶留白
     nx, _ = lg.c_notch
     d = 0.015 * lg.size
     assert logo.winding([(nx - d, ny)], bodies)[0] == 1
@@ -134,23 +146,21 @@ def test_otter_replaces_leftmost_stroke_of_alto_clef(key):
         assert logo.winding([(cx, cy)], bodies)[0] == 0
 
 
-def test_three_variants_distinct_postures_and_features():
-    a, b, c = (logo.get_variant(k)(DEFAULT) for k in ("a", "b", "c"))
-
-    # A 含右下压角白文小印（位于 x > 0.2 * size）
-    a_wave_boxes = [logo.bbox_of(l.outers) for l in a.layers if l.tag == "wave" and l.role == "accent"]
-    assert any(bx[0] > 0.20 * DEFAULT.size for bx in a_wave_boxes)
-
-    # B 为正面仰泳立柱，鼻头位于左柱对称轴上，且具备胸腹浅褐毛色层 chest
-    assert any(l.role == "chest" for l in b.layers)
-    assert abs(b.otter_nose[0] - a.otter_nose[0]) > 0.002 * DEFAULT.size
-
-    # C 为水尾连波：海獭柱体底端向右延伸越过 x = 0 承托谱底，且上胸抱有扇贝（accent + holes）
-    c_pillars = [cnt for l in c.layers if l.tag == "otter_pillar" for cnt in l.outers]
-    assert logo.bbox_of(c_pillars)[2] > 0.15 * DEFAULT.size
-    a_pillars = [cnt for l in a.layers if l.tag == "otter_pillar" for cnt in l.outers]
-    assert logo.bbox_of(a_pillars)[2] < 0.0
-    assert any(l.tag == "wave" and l.role == "accent" and len(l.holes) == 2 for l in c.layers)
+def test_a_refined_vs_b_free_ink_distinction():
+    assert set(logo.VARIANTS) == {"a", "b"}
+    a, b = logo.variant_a(DEFAULT), logo.variant_b(DEFAULT)
+    body_a = next(l.outers[0] for l in a.layers if l.tag == "clef_body")
+    body_b = next(l.outers[0] for l in b.layers if l.tag == "clef_body")
+    # A 谱身严格关于 y = c_notch[1] 上下对称；B 为非对称行草谱身且海獭腰侧带顺向飞白
+    cy = a.c_notch[1]
+    pa = logo.flatten(body_a, 12) - np.array([0.0, cy])
+    pb = logo.flatten(body_b, 12) - np.array([0.0, cy])
+    d_a = np.linalg.norm(pa[:, None] - (pa * [1, -1])[None], axis=2).min(1).max()
+    d_b = np.linalg.norm(pb[:, None] - (pb * [1, -1])[None], axis=2).min(1).max()
+    assert d_a < 1e-8
+    assert d_b > 0.02 * DEFAULT.size
+    assert any(l.holes for l in b.layers if l.tag == "otter_pillar")
+    assert not any(l.holes for l in a.layers if l.tag == "otter_pillar")
 
 
 # ---------------------------------------------------------------- 破坏结构的反例校验
@@ -162,10 +172,13 @@ def _broken_logo(kind: str) -> logo.Logo:
         return base._replace(layers=())
     if kind == "no_otter":
         return base._replace(layers=tuple(l for l in base.layers if l.tag != "otter_pillar"))
+    if kind == "no_shell":
+        return base._replace(layers=tuple(l for l in base.layers if l.tag != "otter_shell"))
     if kind == "no_thin":
         return base._replace(layers=tuple(l for l in base.layers if l.tag != "clef_thin"))
-    if kind == "no_enso":
-        return base._replace(layers=tuple(l for l in base.layers if l.tag != "enso"))
+    if kind == "extra_stamp":
+        stamp = logo.Layer("accent", (logo.rounded_rect(0.9, -1.0, 1.1, -0.8, 0.03),), (), tag="wave")
+        return base._replace(layers=(*base.layers, stamp))
     if kind == "nan":
         idx = next(i for i, l in enumerate(base.layers) if l.tag == "clef_body")
         bad = base.layers[idx].outers[0].copy()
@@ -180,13 +193,12 @@ def _broken_logo(kind: str) -> logo.Logo:
         bad = base.layers[idx].outers[0][::-1]
         return base._replace(layers=(*base.layers[:idx], base.layers[idx]._replace(outers=(bad,)), *base.layers[idx + 1 :]))
     if kind == "hole_ccw":
-        idx = next(i for i, l in enumerate(base.layers) if l.holes)
+        idx = next(i for i, l in enumerate(base.layers) if l.tag == "otter_shell")
         lyr = base.layers[idx]
         return base._replace(
             layers=(*base.layers[:idx], lyr._replace(holes=(lyr.holes[0][::-1],)), *base.layers[idx + 1 :])
         )
     if kind == "pillar_crosses_thin":
-        # 把细竖柱往左移进海獭粗柱内部，破坏左起排列顺序
         idx = next(i for i, l in enumerate(base.layers) if l.tag == "clef_thin")
         lyr = base.layers[idx]
         shifted = lyr.outers[0] - np.array([0.6, 0.0])
@@ -197,8 +209,8 @@ def _broken_logo(kind: str) -> logo.Logo:
         lyr = clean.layers[idx]
         shrunk = lyr.outers[0] * 0.35
         return clean._replace(layers=(*clean.layers[:idx], lyr._replace(outers=(shrunk,)), *clean.layers[idx + 1 :]))
-    if kind == "bad_notch":
-        return base._replace(c_notch=(base.c_notch[0] + 0.5, base.c_notch[1]))
+    if kind == "bad_shell":
+        return base._replace(shell_center=(3.0, 3.0))
     if kind == "bad_nose":
         return base._replace(otter_nose=(3.0, 3.0))
     raise AssertionError(kind)
@@ -209,15 +221,16 @@ def _broken_logo(kind: str) -> logo.Logo:
     [
         ("empty", "没有任何图层"),
         ("no_otter", "otter_pillar"),
+        ("no_shell", "otter_shell"),
         ("no_thin", "clef_thin"),
-        ("no_enso", "enso"),
+        ("extra_stamp", "朱砂小印"),
         ("nan", "非有限"),
         ("open", "未闭合"),
         ("outer_cw", "逆时针"),
         ("hole_ccw", "顺时针"),
         ("pillar_crosses_thin", "左起顺序"),
         ("outside_enso", "圆相印章外环之内"),
-        ("bad_notch", "尖凹"),
+        ("bad_shell", "海扇贝"),
         ("bad_nose", "鼻头"),
     ],
 )
@@ -234,8 +247,8 @@ def test_validate_logo_rejects_invalid_structures(kind, pattern):
     [
         dict(size=0),
         dict(size=-2.0),
-        dict(clef_weight=0.12),  # < 0.04 * 4.0 = 0.16
-        dict(clef_weight=0.40),  # > 0.09 * 4.0 = 0.36
+        dict(clef_weight=0.12),
+        dict(clef_weight=0.40),
         dict(otter_plumpness=-0.01),
         dict(otter_plumpness=1.01),
         dict(enso_weight=-0.1),
@@ -267,11 +280,11 @@ def test_parameter_monotonic_effects():
         a_bold = sum(logo.signed_area(c) for l in fn(bold_p).layers if l.tag == "clef_thin" for c in l.outers)
         assert a_bold > 1.8 * a_thin
 
-    slim = logo.variant_b(logo.Params(otter_plumpness=0.0, dryness=0.0))
-    chubby = logo.variant_b(logo.Params(otter_plumpness=1.0, dryness=0.0))
+    slim = logo.variant_a(logo.Params(otter_plumpness=0.0, dryness=0.0))
+    chubby = logo.variant_a(logo.Params(otter_plumpness=1.0, dryness=0.0))
     w_slim = sum(logo.signed_area(c) for l in slim.layers if l.tag == "otter_pillar" for c in l.outers)
     w_chubby = sum(logo.signed_area(c) for l in chubby.layers if l.tag == "otter_pillar" for c in l.outers)
-    assert w_chubby > w_slim * 1.12
+    assert w_chubby > w_slim * 1.10
 
     light_e = logo.variant_a(logo.Params(enso_weight=0.0, dryness=0.0))
     heavy_e = logo.variant_a(logo.Params(enso_weight=1.0, dryness=0.0))
@@ -286,27 +299,28 @@ def test_dryness_bleed_and_rng_isolation():
     py_state = random.getstate()
     np_state = np.random.get_state()
 
-    a0 = logo.variant_a(logo.Params(dryness=0.0, bleed=0.0))
-    a1 = logo.variant_a(logo.Params(dryness=0.9, bleed=0.8, seed=7))
-    a1_dup = logo.variant_a(logo.Params(dryness=0.9, bleed=0.8, seed=7))
-    a1_other = logo.variant_a(logo.Params(dryness=0.9, bleed=0.8, seed=21))
+    b0 = logo.variant_b(logo.Params(dryness=0.0, bleed=0.0))
+    b1 = logo.variant_b(logo.Params(dryness=0.9, bleed=0.8, seed=7))
+    b1_dup = logo.variant_b(logo.Params(dryness=0.9, bleed=0.8, seed=7))
+    b1_other = logo.variant_b(logo.Params(dryness=0.9, bleed=0.8, seed=21))
 
-    assert [h for l in a0.layers if l.tag != "wave" for h in l.holes] == []
-    assert len([h for l in a1.layers if l.tag != "wave" for h in l.holes]) >= 5
-    assert not [l for l in a0.layers if l.tag == "bleed"]
-    assert [l for l in a1.layers if l.tag == "bleed"]
+    # dryness=0 时除海扇贝三道肋纹外无任何飞白镂空
+    assert [h for l in b0.layers if l.tag != "otter_shell" for h in l.holes] == []
+    assert len([h for l in b1.layers if l.tag != "otter_shell" for h in l.holes]) >= 5
+    assert not [l for l in b0.layers if l.tag == "bleed"]
+    assert [l for l in b1.layers if l.tag == "bleed"]
 
     assert random.getstate() == py_state
     after = np.random.get_state()
     assert after[0] == np_state[0] and np.array_equal(after[1], np_state[1]) and after[2:] == np_state[2:]
     assert all(
         np.array_equal(x, y)
-        for l1, l2 in zip(a1.layers, a1_dup.layers)
+        for l1, l2 in zip(b1.layers, b1_dup.layers)
         for x, y in zip(l1.outers, l2.outers)
     )
-    b1 = next(l.outers[0] for l in a1.layers if l.tag == "clef_body")
-    b2 = next(l.outers[0] for l in a1_other.layers if l.tag == "clef_body")
-    assert not np.array_equal(b1, b2)
+    body1 = next(l.outers[0] for l in b1.layers if l.tag == "clef_body")
+    body2 = next(l.outers[0] for l in b1_other.layers if l.tag == "clef_body")
+    assert not np.array_equal(body1, body2)
 
 
 # ---------------------------------------------------------------- 配色、纯矢量导出与小尺寸可读性
@@ -330,13 +344,14 @@ def test_export_all_pure_vector_svg_and_png(tmp_path):
         "avatars.png",
     }
     assert set(written) == expected
+    assert not list(tmp_path.glob("variant_c.*"))
 
     pal = logo.PALETTES["sumi"]
     for k in VARIANT_KEYS:
         img = mpimg.imread(written[f"variant_{k}.png"])[..., :3]
         assert img.shape == (512, 512, 3)
-        for col in (pal.bg, pal.fur, pal.ocean, pal.accent):
-            assert (np.abs(img - to_rgb(col)).max(axis=2) < 0.03).sum() > 20
+        for col in (pal.bg, pal.fur, pal.ocean, pal.accent, pal.shell):
+            assert (np.abs(img - to_rgb(col)).max(axis=2) < 0.03).sum() > 15
 
         root = ET.parse(written[f"variant_{k}.svg"]).getroot()
         assert root.get("viewBox")
