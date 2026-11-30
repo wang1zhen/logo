@@ -1011,11 +1011,6 @@ def square_bbox(bbox: tuple[float, float, float, float], pad: float = 0.09) -> t
     return cx - 0.5 * side, cy - 0.5 * side, cx + 0.5 * side, cy + 0.5 * side
 
 
-def union_bbox(boxes) -> tuple[float, float, float, float]:
-    arr = np.array(list(boxes), dtype=float)
-    return float(arr[:, 0].min()), float(arr[:, 1].min()), float(arr[:, 2].max()), float(arr[:, 3].max())
-
-
 def draw_logo(ax, logo: Logo, palette: str | Palette = DEFAULT_PALETTE, bbox=None) -> None:
     """在指定 matplotlib Axes 上绘制水墨海獭谱号印章 Logo。"""
     pal = get_palette(palette)

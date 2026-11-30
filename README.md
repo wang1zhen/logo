@@ -18,7 +18,7 @@
 uv sync --locked                # 安装依赖
 uv run pytest -q                # 运行全部几何、反例、参数边界与导出测试
 uv run python logo.py           # 导出 pacific / sunset / mono 全部 SVG/PNG 到 out/
-uv run jupyter lab logo.ipynb   # 打开交互式探索与参数扫描画廊
+uv run jupyter lab logo.ipynb   # 打开交互式预览画廊
 ```
 
 无界面执行整本 Notebook：
@@ -43,6 +43,6 @@ uv run jupyter nbconvert --to notebook --execute logo.ipynb \
 ## 文件说明
 
 - `logo.py`：参数与三套配色系统、三次 Bézier 与毛笔笔触工具、海獭谱号印章主生成器（`build_logo`）、结构校验（`validate_logo`）、对比/拆解/圆形头像/小尺寸预览与导出
-- `logo.ipynb`：交互式预览画廊（三配色并排对比、纯双色剪影、五步笔画拆解、圆形头像与 32/64 px 测试、参数扫描与导出）
+- `logo.ipynb`：交互式预览画廊（三配色并排对比、纯双色剪影、五步笔画拆解、圆形头像与 32/64 px 测试及导出）
 - `tests/test_logo.py`：默认参数与保留配色锁定检查、闭合三次 Bézier 与自交检测、nonzero 飞白与扇贝肋纹方向校验、「海獭左柱 → 细竖画 → 对称双卷谱身」截面校验、破坏反例拦截与纯矢量 SVG 校验
 - `out/`：导出的 `logo_{pacific,sunset,mono}.{svg,png}`、`compare.png`、`breakdown.png`、`avatars.png`、`small_scale.png`（已被 Git 忽略）
