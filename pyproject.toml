@@ -1,7 +1,7 @@
 [project]
 name = "clef-logo"
 version = "0.1.0"
-description = "中音谱号个人 Logo 探索（matplotlib + Jupyter）"
+description = "海獭（Enhydra lutris）× 中音谱号（Alto Clef）个人 Logo 生成与探索"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
