@@ -677,24 +677,26 @@ def _clef_scroll_body(
 
 
 def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: float) -> dict:
-    """构造仰泳海獭双爪在胸前轻托的浑圆珊瑚粉贝壳（全程 G1 圆弧包络、双爪轻托外下缘，内刻三道柔和放射扇肋）。"""
-    sx = 0.62 * hw_p
-    sy = 0.50 * hw_p
+    """构造仰泳海獭双手抱托的浑圆珊瑚粉贝壳：贴合手臂上下缘的自然弧线 + 圆胖小手 + 清晰指缝刻线。"""
+    sx = 0.65 * hw_p
+    sy = 0.52 * hw_p
 
+    # 浑圆饱满的珊瑚贝外轮廓（底缘柔和收在双爪怀抱高度内，不向下突兀漏底）
     shell_right = chain([
-        K(0.0, -0.78 * sy, 0, 0, 0.42, 0.42),
-        K(0.72 * sx, -0.42 * sy, 48, 48, 0.38, 0.38),
-        K(1.00 * sx, 0.16 * sy, 92, 92, 0.40, 0.40),
-        K(0.70 * sx, 0.74 * sy, 148, 148, 0.34, 0.32),
-        K(0.38 * sx, 0.78 * sy, 176, 176, 0.30, 0.30),
-        K(0.0, 0.88 * sy, 180, 180, 0.36, 0.36),
+        K(0.0, -0.58 * sy, 0, 0, 0.42, 0.42),
+        K(0.72 * sx, -0.32 * sy, 46, 46, 0.38, 0.38),
+        K(1.00 * sx, 0.20 * sy, 92, 92, 0.40, 0.40),
+        K(0.70 * sx, 0.76 * sy, 148, 148, 0.34, 0.32),
+        K(0.38 * sx, 0.80 * sy, 176, 176, 0.30, 0.30),
+        K(0.0, 0.90 * sy, 180, 180, 0.36, 0.36),
     ])
     shell_outer = transform(ensure_ccw(join(shell_right, mirror_x_rev(shell_right))), shift=(xc, sh_y))
 
+    # 贝壳内部三道圆头柔和放射肋纹
     rib_mid = ensure_cw(
         transform(
             brush_stroke(
-                np.array([[0.0, -0.38 * sy], [0.0, 0.04 * sy], [0.0, 0.44 * sy]]),
+                np.array([[0.0, -0.16 * sy], [0.0, 0.18 * sy], [0.0, 0.50 * sy]]),
                 np.array([0.0020 * S, 0.0028 * S, 0.0020 * S]),
                 blunt_start=True,
                 blunt_end=True,
@@ -703,7 +705,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
         )
     )
     rib_r_loc = brush_stroke(
-        np.array([[0.15 * sx, -0.32 * sy], [0.29 * sx, 0.04 * sy], [0.43 * sx, 0.38 * sy]]),
+        np.array([[0.17 * sx, -0.12 * sy], [0.31 * sx, 0.16 * sy], [0.45 * sx, 0.44 * sy]]),
         np.array([0.0019 * S, 0.0026 * S, 0.0019 * S]),
         blunt_start=True,
         blunt_end=True,
@@ -711,30 +713,64 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     rib_r = ensure_cw(transform(rib_r_loc, shift=(xc, sh_y)))
     rib_l = ensure_cw(transform(mirror_x_rev(rib_r_loc), shift=(xc, sh_y)))
 
-    arm_rim_r_loc = brush_stroke(
-        np.array([
-            [0.90 * hw_p, -0.06 * sy],
-            [0.74 * hw_p, -0.58 * sy],
-            [0.44 * hw_p, -0.62 * sy],
-        ]),
-        np.array([0.0022 * S, 0.0044 * S, 0.0024 * S]),
-    )
-    arm_rims = (transform(arm_rim_r_loc, shift=(xc, sh_y)), transform(mirror_x_rev(arm_rim_r_loc), shift=(xc, sh_y)))
-
+    # 饱满圆润的海獭前臂与圆手套大前爪（先定义精确爪臂几何，再令上下白边严格贴合其外缘，绝不断裂出杂点！）
     paw_r_loc = ensure_ccw(closed([
-        K(0.58 * sx, -0.44 * sy, -82, -68, 0.38, 0.38),
-        K(0.70 * hw_p, -0.50 * sy, -2, 24, 0.36, 0.36),
-        K(0.92 * hw_p, 0.02 * sy, 76, 98, 0.36, 0.36),
-        K(0.80 * hw_p, 0.34 * sy, 142, 178, 0.36, 0.36),
-        K(0.76 * sx, -0.02 * sy, -135, -112, 0.38, 0.38),
+        K(0.22 * sx, -0.42 * sy, -92, -82, 0.38, 0.38),  # 伸入捧住贝壳的圆胖爪尖最内端
+        K(0.58 * hw_p, -0.68 * sy, -6, 22, 0.38, 0.38),  # 饱满前臂下肘弧
+        K(0.92 * hw_p, -0.18 * sy, 74, 96, 0.36, 0.36),  # 外侧连身体
+        K(0.86 * hw_p, 0.14 * sy, 128, 168, 0.36, 0.36),  # 圆润上肩弧
+        K(0.56 * sx, -0.10 * sy, -158, -148, 0.38, 0.38),  # 手腕上缘压入贝壳侧面
     ]))
     paws = (transform(paw_r_loc, shift=(xc, sh_y)), transform(mirror_x_rev(paw_r_loc), shift=(xc, sh_y)))
+
+    # 严格贴合前臂下缘与上缘的两道顺滑奶油白分离弧线（垫在 paws 下方，勾勒出完整圆胖前臂！）
+    arm_lower_r = brush_stroke(
+        np.array([
+            [0.91 * hw_p, -0.24 * sy],
+            [0.64 * hw_p, -0.74 * sy],
+            [0.28 * hw_p, -0.68 * sy],
+        ]),
+        np.array([0.0024 * S, 0.0052 * S, 0.0036 * S]),
+    )
+    arm_upper_r = brush_stroke(
+        np.array([
+            [0.85 * hw_p, 0.18 * sy],
+            [0.72 * hw_p, 0.12 * sy],
+            [0.58 * hw_p, -0.02 * sy],
+        ]),
+        np.array([0.0024 * S, 0.0046 * S, 0.0034 * S]),
+    )
+    arm_rims = (
+        transform(arm_lower_r, shift=(xc, sh_y)),
+        transform(mirror_x_rev(arm_lower_r), shift=(xc, sh_y)),
+        transform(arm_upper_r, shift=(xc, sh_y)),
+        transform(mirror_x_rev(arm_upper_r), shift=(xc, sh_y)),
+    )
+
+    # 每只小圆爪尖上的两道奶油白指缝线
+    toe1_r = brush_stroke(
+        np.array([[0.25 * sx, -0.33 * sy], [0.42 * sx, -0.28 * sy]]),
+        np.array([0.0034 * S, 0.0020 * S]),
+        blunt_start=True,
+    )
+    toe2_r = brush_stroke(
+        np.array([[0.27 * sx, -0.49 * sy], [0.44 * sx, -0.44 * sy]]),
+        np.array([0.0034 * S, 0.0020 * S]),
+        blunt_start=True,
+    )
+    paw_toes = (
+        transform(toe1_r, shift=(xc, sh_y)),
+        transform(mirror_x_rev(toe1_r), shift=(xc, sh_y)),
+        transform(toe2_r, shift=(xc, sh_y)),
+        transform(mirror_x_rev(toe2_r), shift=(xc, sh_y)),
+    )
 
     return {
         "shell_outer": shell_outer,
         "shell_holes": (rib_mid, rib_r, rib_l),
         "arm_rims": arm_rims,
         "paws": paws,
+        "paw_toes": paw_toes,
         "center": (xc, sh_y),
     }
 
@@ -796,7 +832,7 @@ def _supine_otter_pillar(f: dict) -> dict:
         transform(mirror_x_rev(fw2_loc), shift=(xc, 0.0)),
     )
 
-    chest_patch = ellipse(xc, cy - 0.14 * H, 0.66 * hw_p, 0.36 * H)
+    chest_patch = ellipse(xc, cy - 0.19 * H, 0.65 * hw_p, 0.31 * H)
 
     rf = 0.86 * rh
     fcy = cy + 0.78 * H
@@ -840,7 +876,7 @@ def _supine_otter_pillar(f: dict) -> dict:
         )
         whiskers.extend([transform(w_loc, shift=(xc, fcy)), transform(mirror_x_rev(w_loc), shift=(xc, fcy))])
 
-    shell_pack = _scallop_shell_and_paws(xc, cy + 0.30 * H, hw_p, H, S)
+    shell_pack = _scallop_shell_and_paws(xc, cy + 0.33 * H, hw_p, H, S)
 
     return {
         "torso": otter_torso,
@@ -930,6 +966,7 @@ def build_logo(p: Params | None = None) -> Logo:
         Layer("cream", (*otter["ear_dots"], *otter["fwebs"], otter["face_mask"], *sh["arm_rims"]), (), tag="otter_face"),
         Layer("shell", (sh["shell_outer"],), sh["shell_holes"], tag="otter_shell"),
         Layer("fur", sh["paws"], (), tag="otter_pillar"),
+        Layer("cream", sh["paw_toes"], (), tag="otter_face"),
         Layer("detail", otter["details"], (), tag="otter_face"),
         Layer("eye_spark", otter["sparks"], (), tag="otter_face"),
         Layer("accent", (thin_bar,), (), tag="clef_thin"),
@@ -1070,8 +1107,9 @@ def breakdown_figure(p: Params | None = None, palette: str | Palette = DEFAULT_P
             for lyr in lg.layers:
                 if lyr.tag == "otter_shell":
                     ax.add_patch(PathPatch(to_path([*lyr.outers, *lyr.holes]), facecolor=pal.resolve("shell"), edgecolor=pal.fur, lw=0.7, zorder=3))
-            paw_lyr = [lyr for lyr in lg.layers if lyr.tag == "otter_pillar"][-1]
-            ax.add_patch(PathPatch(to_path(paw_lyr.outers), facecolor=pal.fur, edgecolor="none", zorder=4))
+            paw_idx = max(i for i, lyr in enumerate(lg.layers) if lyr.tag == "otter_pillar")
+            ax.add_patch(PathPatch(to_path(lg.layers[paw_idx].outers), facecolor=pal.fur, edgecolor="none", zorder=4))
+            ax.add_patch(PathPatch(to_path(lg.layers[paw_idx + 1].outers), facecolor=pal.resolve("cream"), edgecolor="none", zorder=5))
         elif ci == 2:
             for lyr in lg.layers:
                 if lyr.tag in ("clef_thin", "clef_body"):
