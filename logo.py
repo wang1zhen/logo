@@ -1154,31 +1154,54 @@ def small_scale_figure(p: Params | None = None) -> Figure:
     return fig
 
 
+def avatar_geometry(logo: Logo, pad: float = 0.07) -> tuple[tuple[float, float, float, float], MplPath]:
+    """返回头像画幅与圆形裁切路径。"""
+    box = square_bbox(logo_bbox(logo), pad=pad)
+    cx, cy = 0.5 * (box[0] + box[2]), 0.5 * (box[1] + box[3])
+    rad = 0.488 * (box[2] - box[0])
+    return box, to_path([ellipse(cx, cy, rad, rad)])
+
+
+def avatar_axes(ax, logo: Logo) -> tuple[float, float, float, float]:
+    """将 Axes 背景换成圆形裁切路径，使新增图层自动落在圆内，且不覆盖图层自带的墨晕裁切。"""
+    box, disc = avatar_geometry(logo)
+    clip = PathPatch(disc, facecolor="none", edgecolor="none")
+    clip.set_figure(ax.figure)
+    clip.axes = ax
+    clip.set_transform(ax.transData)
+    ax.patch = clip
+    return box
+
+
+def render_avatar(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, fig_size: float = 8.0) -> Figure:
+    """导出用独立圆形头像：圆外透明，圆内为配色背景，无标题与预览边框。"""
+    pal = get_palette(palette)
+    fig = Figure(figsize=(fig_size, fig_size), facecolor=(0.0, 0.0, 0.0, 0.0))
+    FigureCanvasAgg(fig)
+    ax = fig.add_axes((0, 0, 1, 1))
+    draw_logo(ax, logo, pal, bbox=avatar_axes(ax, logo))
+    return fig
+
+
 def avatar_figure(p: Params | None = None) -> Figure:
     """模拟社交主页圆形头像裁切效果（覆盖 pacific / sunset / mono 三套配色）。"""
     p = Params() if p is None else p
     lg = build_logo(p)
     pal_keys = tuple(PALETTES)
-    box = square_bbox(logo_bbox(lg), pad=0.07)
-    cx, cy = 0.5 * (box[0] + box[2]), 0.5 * (box[1] + box[3])
-    rad = 0.488 * (box[2] - box[0])
-    disc = to_path([ellipse(cx, cy, rad, rad)])
 
     fig = Figure(figsize=(3.1 * len(pal_keys), 3.3), facecolor="#F3F4F6")
     FigureCanvasAgg(fig)
     axes = fig.subplots(1, len(pal_keys), squeeze=False)[0]
     for ax, pal_key in zip(axes, pal_keys):
-        draw_logo(ax, lg, pal_key, bbox=box)
-        for patch in list(ax.patches):
-            patch.set_clip_path(disc, ax.transData)
-        ax.add_patch(PathPatch(disc, facecolor="none", edgecolor="#D1D5DB", lw=1.2, zorder=50))
+        draw_logo(ax, lg, pal_key, bbox=avatar_axes(ax, lg))
+        ax.add_patch(PathPatch(avatar_geometry(lg)[1], facecolor="none", edgecolor="#D1D5DB", lw=1.2, zorder=50))
         ax.set_title(f"{pal_key} · Avatar", fontsize=9.5)
     fig.tight_layout()
     return fig
 
 
 def export_all(outdir: str | Path = "out", p: Params | None = None) -> dict[str, Path]:
-    """导出 pacific / sunset / mono 三套配色的纯矢量 SVG 与 512px PNG，以及对比图、拆解图、圆形头像与小尺寸测试图。"""
+    """导出 pacific / sunset / mono 三套配色的纯矢量 SVG 与 512px PNG，以及 1024px 圆形头像、对比图、拆解图、头像拼图与小尺寸测试图。"""
     p = Params() if p is None else p
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
@@ -1191,6 +1214,18 @@ def export_all(outdir: str | Path = "out", p: Params | None = None) -> dict[str,
         fig = render(lg, pal_key, fig_size=4.0)
         for ext in ("png", "svg"):
             path = outdir / f"logo_{pal_key}.{ext}"
+            fig.savefig(
+                path,
+                dpi=128,
+                facecolor=fig.get_facecolor(),
+                metadata={"Date": None} if ext == "svg" else None,
+            )
+            written[path.name] = path
+
+    for pal_key in PALETTES:
+        fig = render_avatar(lg, pal_key)
+        for ext in ("png", "svg"):
+            path = outdir / f"avatar_{pal_key}.{ext}"
             fig.savefig(
                 path,
                 dpi=128,

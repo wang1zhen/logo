@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 from matplotlib.colors import to_rgb
 from matplotlib.path import Path as MplPath
+from matplotlib.text import Text
 
 import logo
 
@@ -318,6 +319,8 @@ def test_mono_palette_strictly_two_colors():
 def test_export_all_pure_vector_svg_and_png(tmp_path):
     written = logo.export_all(tmp_path)
     expected = {f"logo_{k}.{ext}" for k in ("pacific", "sunset", "mono") for ext in ("png", "svg")} | {
+        f"avatar_{k}.{ext}" for k in ("pacific", "sunset", "mono") for ext in ("png", "svg")
+    } | {
         "compare.png",
         "breakdown.png",
         "small_scale.png",
@@ -339,6 +342,46 @@ def test_export_all_pure_vector_svg_and_png(tmp_path):
         assert not root.findall(f".//{SVG_NS}image"), "SVG 必须为纯矢量，不得嵌入栅格图"
         assert len(root.findall(f".//{SVG_NS}path")) >= 6
     assert ET.parse(written["logo_pacific.svg"]).getroot().findall(f".//{SVG_NS}clipPath")
+
+
+def test_avatar_exports_round_1024_with_transparent_outside(tmp_path):
+    written = logo.export_all(tmp_path)
+    yy, xx = np.mgrid[0:1024, 0:1024]
+    r = np.hypot((xx + 0.5 - 512.0) / 1024.0, (yy + 0.5 - 512.0) / 1024.0)
+    for k in ("pacific", "sunset", "mono"):
+        img = mpimg.imread(written[f"avatar_{k}.png"])
+        assert img.shape == (1024, 1024, 4)
+        assert (img[r > 0.5, 3] == 0).all(), "圆外必须完全透明"
+        inside = r < 0.45
+        assert (img[inside, 3] > 0.99).mean() > 0.98, "圆内背景不得透明"
+        bg = to_rgb(logo.PALETTES[k].bg)
+        assert (np.abs(img[inside, :3] - bg).max(axis=1) < 0.03).sum() > 10_000
+
+        root = ET.parse(written[f"avatar_{k}.svg"]).getroot()
+        assert root.get("viewBox")
+        assert not root.findall(f".//{SVG_NS}image"), "SVG 必须为纯矢量"
+        assert root.findall(f".//{SVG_NS}clipPath"), "SVG 必须带圆形裁切"
+
+
+def test_avatar_render_keeps_layer_clips_and_has_no_title_or_border():
+    lg = logo.build_logo(DEFAULT)
+    fig = logo.render_avatar(lg)
+    assert len(fig.axes) == 1
+    assert not [t.get_text() for t in fig.findobj(Text) if t.get_text()], "独立头像不得含标题等文字"
+    ax = fig.axes[0]
+    assert ax.get_title() == ""
+    assert all(np.asarray(p.get_edgecolor())[3] == 0 for p in ax.patches), "独立头像不得带预览边框"
+
+    box, _ = logo.avatar_geometry(lg)
+    cx, cy = 0.5 * (box[0] + box[2]), 0.5 * (box[1] + box[3])
+    rad = 0.488 * (box[2] - box[0])
+    (dcx, dcy), (drx, _) = ax.transData.transform([(cx, cy), (cx + rad, cy)])
+    rad_px = drx - dcx
+    bleeds = [p for p in ax.patches if p.get_alpha() is not None and p.get_alpha() < 1.0]
+    assert len(bleeds) == 2
+    for p in bleeds:
+        v = p.get_clip_path().get_fully_transformed_path().vertices
+        assert np.hypot(v[:, 0] - dcx, v[:, 1] - dcy).max() < 0.95 * rad_px, "图层自带墨晕裁切被圆形裁切覆盖"
 
 
 @pytest.mark.parametrize("px", [32, 64])
