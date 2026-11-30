@@ -1,13 +1,10 @@
-"""海獭（Enhydra lutris）× 中音谱号（Alto Clef）水墨印章 Logo 生成器。
+"""海獭（Enhydra lutris）× 中音谱号（Alto Clef）水墨印章个人 Logo 生成器。
 
-核心设计：
-- **海獭取代最左粗竖画**：采用正面仰泳直立（supine）的海獭化作中音谱号最左侧的粗竖柱——低位对称小圆耳、宽圆奶油色桃心颊与 ω 胡须垫朝上，上胸双手捧握一片三瓣海扇贝，柱底收为短厚圆尾与对称扇形后蹼。
-- **三部合一成谱**：海獭左粗柱 + 中部朱砂细竖画 + 右侧双卷谱身（中腰向左尖凹指明中央 C），共同凝聚为完整的中音谱号。
-- **一笔圆相印章**：外统摄于一笔圆相（Ensō）飞白毛笔圆环与底部克制的写意水纹之中，不设额外闲章杂饰。
-
-提供两套笔意变体供对照选用：
-- **A 端庄雅致（`a` / A supine refined）**：圆端垂露细竖画 + 上下对称双卷谱身 + 左上留白圆相外环，飞白与墨晕克制内敛。
-- **B 行草水墨（`b` / B supine free ink）**：悬针出锋细竖画 + 上重下轻行草非对称双卷谱身 + 海獭下腰顺笔向飞白 + 右上留白圆相外环，按 `seed` 带轻微手绘笔势微扰。
+定稿方案（Supine Refined）：
+- **仰泳海獭取代最左粗竖画**：正面仰泳直立的海獭化作中音谱号最左侧粗竖柱——对称低位小圆耳、宽圆奶油色桃心脸与 ω 胡须垫朝上，上胸双爪轻托一片浑圆珊瑚粉海扇贝，柱底收为短厚圆尾与对称扇形后蹼。
+- **三部合一成谱**：海獭左粗柱 + 中部垂露圆端细竖画 + 右侧上下对称双卷谱身（中腰向左尖凹指明中央 C），凝聚为完整的中音谱号。
+- **一笔圆相印章**：外统摄于左上留白的一笔圆相（Ensō）飞白毛笔圆环与底部两缕静谧写意水纹之中。
+- **三套精选配色**：`pacific`（北太平洋，默认）、`sunset`（暖潮落日）、`mono`（单色白底）。
 
 所有图形均为独立手绘的闭合三次 Bézier 复合路径：外轮廓逆时针、飞白与扇贝肋纹顺时针，按 nonzero 规则镂空，无字体依赖，SVG 无栅格图嵌入。
 """
@@ -27,6 +24,7 @@ from matplotlib.path import Path as MplPath
 
 SEED_MAX = 2**32 - 1
 CLEF_WEIGHT_MIN, CLEF_WEIGHT_MAX = 0.04, 0.09
+DEFAULT_PALETTE = "pacific"
 
 
 # ---------------------------------------------------------------- 参数与配色
@@ -34,15 +32,15 @@ CLEF_WEIGHT_MIN, CLEF_WEIGHT_MAX = 0.04, 0.09
 
 @dataclass(frozen=True)
 class Params:
-    """水墨海獭谱号印章控制参数。"""
+    """海獭谱号水墨印章控制参数。"""
 
     size: float = 4.0  # 徽章画幅基准尺度（> 0）
-    clef_weight: float = 0.24  # 谱号与海獭竖柱基础粗细 [0.04·size, 0.09·size]
-    otter_plumpness: float = 0.5  # 海獭丰满圆润度 [0, 1]：0 偏修长劲瘦，1 偏圆润蓬松
-    enso_weight: float = 0.5  # 圆相外环与底部水纹笔力粗细 [0, 1]
-    dryness: float = 0.45  # 顺笔向飞白镂空强度 [0, 1]，0 = 无飞白纯实心
+    clef_weight: float = 0.28  # 谱号与海獭左竖柱基础粗细 [0.04·size, 0.09·size]
+    otter_plumpness: float = 0.7  # 海獭横向丰满圆润度 [0, 1]：0 偏修长苗条，1 偏圆胖蓬松（身高不变）
+    enso_weight: float = 0.35  # 圆相外环与底部水纹笔力粗细 [0, 1]
+    dryness: float = 0.35  # 顺笔向飞白镂空强度 [0, 1]，0 = 无飞白纯实心
     bleed: float = 0.35  # 矢量裁切有界墨晕强度 [0, 1]，0 = 无墨晕
-    seed: int = 7  # 局部随机种子 [0, 2^32 - 1]，仅作用于局部 Generator
+    seed: int = 42  # 局部随机种子 [0, 2^32 - 1]，仅作用于局部 Generator
 
     def __post_init__(self) -> None:
         float_fields = ("size", "clef_weight", "otter_plumpness", "enso_weight", "dryness", "bleed")
@@ -75,12 +73,12 @@ class Palette(NamedTuple):
     """海獭×海洋水墨语义配色板；is_mono=True 时严格只输出 bg/fur 双色。"""
 
     name: str
-    bg: str  # 宣纸 / 海沫底色
+    bg: str  # 背景底色
     fur: str  # 主墨 / 海獭深褐毛色（海獭左粗柱与谱号双卷同色，凝聚为一体谱号）
     cream: str  # 海獭脸颊留白与奶油色细节（单色下映射为 bg 负空间）
     shell: str  # 海獭掌中海扇贝珊瑚粉/樱贝色（单色下映射为 bg 负空间）
-    ocean: str  # 圆相外环与海浪色（深海青 / 花青墨）
-    accent: str  # 中部细竖画（朱砂 / 丹珀 / 冰青）
+    ocean: str  # 圆相外环与海浪色
+    accent: str  # 中部细竖画点缀色
     detail: str  # 眼眸、鼻头与胡须浓墨细节
     chest: str  # 胸腹柔和浅褐毛色
     is_mono: bool = False
@@ -103,29 +101,20 @@ class Palette(NamedTuple):
         return mapping[role]
 
 
+MONO = Palette(
+    name="单色白底（墨黑·纯白）",
+    bg="#FFFFFF",
+    fur="#121212",
+    cream="#FFFFFF",
+    shell="#FFFFFF",
+    ocean="#121212",
+    accent="#121212",
+    detail="#121212",
+    chest="#121212",
+    is_mono=True,
+)
+
 PALETTES: dict[str, Palette] = {
-    "sumi": Palette(
-        name="松烟宣纸（焦墨·宣白·珊瑚粉·朱砂·花青）",
-        bg="#F6F1E5",
-        fur="#1B1917",
-        cream="#F4ECDC",
-        shell="#F29B94",
-        ocean="#263B4D",
-        accent="#BF352B",
-        detail="#110F0E",
-        chest="#35302B",
-    ),
-    "kelp": Palette(
-        name="巨藻海湾（浓褐·奶油·珊瑚粉·海青·丹珀）",
-        bg="#FAF6EC",
-        fur="#362218",
-        cream="#F6E7CE",
-        shell="#F4978E",
-        ocean="#145862",
-        accent="#CC582A",
-        detail="#1A110C",
-        chest="#583828",
-    ),
     "pacific": Palette(
         name="北太平洋（深棕·银霜·樱贝粉·深海蓝）",
         bg="#F4F8FB",
@@ -148,44 +137,15 @@ PALETTES: dict[str, Palette] = {
         detail="#20120B",
         chest="#6A412D",
     ),
+    "mono": MONO,
 }
 
-MONO = Palette(
-    name="单色白底",
-    bg="#FFFFFF",
-    fur="#121212",
-    cream="#FFFFFF",
-    shell="#FFFFFF",
-    ocean="#121212",
-    accent="#121212",
-    detail="#121212",
-    chest="#121212",
-    is_mono=True,
-)
 
-MONO_DARK = Palette(
-    name="单色深底",
-    bg="#141619",
-    fur="#F2EFE9",
-    cream="#141619",
-    shell="#141619",
-    ocean="#F2EFE9",
-    accent="#F2EFE9",
-    detail="#F2EFE9",
-    chest="#F2EFE9",
-    is_mono=True,
-)
-
-
-def get_palette(palette: str | Palette) -> Palette:
+def get_palette(palette: str | Palette = DEFAULT_PALETTE) -> Palette:
     if isinstance(palette, Palette):
         return palette
-    if palette == "mono":
-        return MONO
-    if palette == "mono_dark":
-        return MONO_DARK
     if palette not in PALETTES:
-        raise ValueError(f"未知配色 {palette!r}，可选 {(*PALETTES, 'mono', 'mono_dark')}")
+        raise ValueError(f"未知或已移除的配色 {palette!r}，可选 {tuple(PALETTES)}")
     return PALETTES[palette]
 
 
@@ -455,18 +415,7 @@ def _wobble_blob(rng, cx: float, cy: float, rx: float, ry: float, wobble: float 
 
 
 class Layer(NamedTuple):
-    """单个矢量渲染图层。
-
-    tag 取值约定：
-    - "otter_pillar"：替代中音谱号最左粗竖画的仰泳海獭主体、耳尾与捧贝双爪
-    - "otter_face"：海獭面部留白面罩、眼鼻胡须与蹼足/前臂高光细节
-    - "otter_shell"：海獭双爪捧握在胸前的三瓣海扇贝（含顺时针扇肋镂空）
-    - "clef_thin"：中音谱号中部的细竖画
-    - "clef_body"：中音谱号右侧的双卷叶主体
-    - "enso"：外围一笔圆相毛笔圆环
-    - "wave"：底部写意水纹
-    - "bleed"：有界矢量裁切墨晕
-    """
+    """单个矢量渲染图层。"""
 
     role: str
     outers: tuple[np.ndarray, ...]
@@ -477,15 +426,14 @@ class Layer(NamedTuple):
 
 
 class Logo(NamedTuple):
-    """海獭左粗柱（捧贝仰泳）× 中音谱号水墨印章结构。"""
+    """仰泳捧贝海獭左粗柱 × 中音谱号水墨印章结构。"""
 
-    variant: str
     name: str
     layers: tuple[Layer, ...]
     c_notch: tuple[float, float]  # 右侧谱号双卷中腰向左尖凹顶点（中央 C 高度）
     clef_counters: tuple[tuple[float, float], tuple[float, float]]  # 谱号上下卷叶内部留白探测点
     otter_nose: tuple[float, float]  # 左侧海獭粗柱的鼻头坐标
-    shell_center: tuple[float, float]  # 海獭掌中海扇贝中心坐标
+    shell_center: tuple[float, float]  # 海獭掌中珊瑚粉贝壳中心坐标
     clef_span: tuple[float, float]  # 谱号竖向起止参考 (y_bottom, y_top)
     size: float = 4.0
 
@@ -502,7 +450,7 @@ def _x_interval_at_y(contours: list[np.ndarray], y_val: float, x_min: float, x_m
 
 
 def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
-    """校验几何闭合性、环绕规则、以及「仰泳捧贝海獭左粗柱 + 细竖画 + 双卷谱身 + 圆相外环」核心结构。"""
+    """校验几何闭合性、环绕规则、以及「仰泳捧贝海獭左粗柱 + 细竖画 + 对称双卷谱身 + 圆相外环」核心结构。"""
     if not logo.layers:
         raise ValueError("Logo 没有任何图层")
 
@@ -547,7 +495,6 @@ def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
             if signed_area(cl) <= min_area:
                 raise ValueError(f"图层 {li} 裁切路径应为逆时针轮廓")
 
-    # 1. 校验「海獭粗柱 | 细竖柱 | 谱号双卷」从左到右排列且互不粘连
     pillar_c = [c for lyr in logo.layers if lyr.tag == "otter_pillar" for c in lyr.outers]
     thin_c = [c for lyr in logo.layers if lyr.tag == "clef_thin" for c in lyr.outers]
     body_c = [c for lyr in logo.layers if lyr.tag == "clef_body" for c in lyr.outers]
@@ -572,7 +519,6 @@ def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
         if (iv_p[1] - iv_p[0]) < 2.2 * (iv_t[1] - iv_t[0]):
             raise ValueError("海獭左粗柱在腰腹段应显著粗于中部细竖柱")
 
-    # 2. 校验中音谱号中央 C 尖凹与上下卷叶留白
     nx, ny = logo.c_notch
     d = 0.015 * logo.size
     if winding([(nx - d, ny)], body_c)[0] != 1 or winding([(nx + d, ny)], body_c)[0] != 0:
@@ -590,7 +536,6 @@ def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
             if not (winding(ray, body_c) > 0).any():
                 raise ValueError("谱号卷叶留白未被外腹与上下回转包住")
 
-    # 3. 校验海獭鼻头与掌中海扇贝位置，以及无越界闲章
     face_c = [c for lyr in logo.layers if lyr.tag == "otter_face" for c in lyr.outers]
     shell_c = [c for lyr in logo.layers if lyr.tag == "otter_shell" for c in lyr.outers]
     if not (winding([logo.otter_nose], face_c) >= 1).any() or not (winding([logo.otter_nose], pillar_c) >= 1).any():
@@ -598,7 +543,6 @@ def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
     if not (winding([logo.shell_center], shell_c) >= 1).any() or not (winding([logo.shell_center], pillar_c) >= 1).any():
         raise ValueError("海扇贝必须位于海獭上胸掌心范围之内")
 
-    # 确保未残留任何朱砂小印（accent 角色仅用于中部细竖画 clef_thin）
     accent_tags = {lyr.tag for lyr in logo.layers if lyr.role == "accent"}
     if accent_tags - {"clef_thin"}:
         raise ValueError(f"不应存在额外朱砂小印图层：{accent_tags - {'clef_thin'}}")
@@ -610,11 +554,12 @@ def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
         raise ValueError("海獭谱号主体必须收纳在圆相印章外环之内")
 
 
-# ---------------------------------------------------------------- 构型组件：圆相、细竖画、双卷谱身与仰泳捧贝海獭
+# ---------------------------------------------------------------- 构型组件：圆相、细竖画、对称双卷谱身与仰泳捧贝海獭
 
 
-def _enso_circle(S: float, enso_weight: float, dryness: float, rng: np.random.Generator, start_deg: float = 148.0) -> tuple[np.ndarray, list[np.ndarray]]:
-    """生成一笔圆相（Ensō）毛笔外环及其收笔段顺时针飞白镂空。"""
+def _enso_circle(S: float, enso_weight: float, dryness: float, rng: np.random.Generator) -> tuple[np.ndarray, list[np.ndarray]]:
+    """生成左上留白的一笔圆相（Ensō）毛笔外环及其收笔段顺时针飞白镂空。"""
+    start_deg = 148.0
     R = 0.478 * S
     n_pts = 52
     th = np.linspace(math.radians(start_deg), math.radians(start_deg + 332.0), n_pts)
@@ -646,144 +591,60 @@ def _enso_circle(S: float, enso_weight: float, dryness: float, rng: np.random.Ge
     return ring, holes
 
 
-def _thin_needle_bar(x_center: float, cy: float, H: float, thin_w: float, needle: bool = False) -> np.ndarray:
-    """生成中音谱号中部的细竖画：needle=False 为温润垂露竖，True 为书法悬针出锋竖。"""
-    x0 = x_center - 0.5 * thin_w
-    if not needle:
-        return rounded_rect(x0, cy - H, x0 + thin_w, cy + H, 0.46 * thin_w)
-    return ensure_ccw(closed([
-        K(x0 + 0.46 * thin_w, cy - 1.03 * H, 282, 78, 0.30, 0.30),  # 悬针尖锋
-        K(x0 + 0.96 * thin_w, cy - 0.20 * H, 92, 92, 0.40, 0.40),
-        K(x0 + 0.95 * thin_w, cy + 0.86 * H, 90, 90, 0.40, 0.30),
-        K(x0 + 0.50 * thin_w, cy + 1.00 * H, 172, 180, 0.32, 0.32),
-        K(x0 + 0.04 * thin_w, cy + 0.88 * H, 262, 270, 0.44, 0.40),
-        K(x0 + 0.08 * thin_w, cy - 0.20 * H, 270, 270, 0.40, 0.40),
-        K(x0 + 0.26 * thin_w, cy - 0.84 * H, 282, 282, 0.16, 0.30),
-    ]))
-
-
 def _clef_scroll_body(
     xw: float,
     x_max: float,
     cy: float,
     H: float,
     w: float,
-    asymmetric: bool,
     dryness: float,
     bleed: float,
     rng: np.random.Generator,
 ) -> dict:
-    """在 [xw, x_max] × [cy - H, cy + H] 内生成中音谱号右侧双卷谱身、飞白与墨晕。"""
+    """在 [xw, x_max] × [cy - H, cy + H] 内生成上下对称的中音谱号双卷谱身、克制飞白与圆团墨晕。"""
     L = x_max - xw
     hl = 0.29 * w
     X = lambda s: xw + s * L  # noqa: E731
     Y = lambda t: cy + t * H  # noqa: E731
     c = 0.39
 
-    if not asymmetric:
-        belly = min(2.55 * w, 0.36 * L)
-        rb = min(1.08 * w, 0.15 * L)
-        xb, yb = X(0.135) + rb, Y(0.735)
-        xi = x_max - belly
-        y_cbot = Y(0.108) + 1.1 * hl
-        tb = 0.68 * w
-        nx = X(0.29)
+    belly = min(2.55 * w, 0.36 * L)
+    rb = min(1.08 * w, 0.15 * L)
+    xb, yb = X(0.135) + rb, Y(0.735)
+    xi = x_max - belly
+    y_cbot = Y(0.108) + 1.1 * hl
+    tb = 0.68 * w
+    nx = X(0.29)
 
-        upper = [
-            K(nx, cy, 62, 62, 0.30, 0.42),
-            K(X(0.42), Y(0.115), 10, 10, 0.40, 0.40),
-            K(X(0.62), Y(0.102), 0, 0, 0.36, 0.34),
-            K(x_max, Y(0.56), 90, 90, 0.46, 0.42),
-            K(X(0.53), cy + H, 180, 180, 0.45, 0.36),
-            K(X(0.20), Y(0.93), 205, 205, 0.36, 0.40),
-            K(xb - rb, yb, 270, 270, 0.40, c),
-            K(xb, yb - rb, 0, 0, c, c),
-            K(xb + rb, yb, 90, 90, c, c),
-            K(xb + 0.60 * rb, yb + 0.80 * rb, 140, 140, 0.40, 0.40),
-            K(xb - 0.12 * rb, yb + 1.10 * rb, 168, 12, 0.40, 0.30),
-            K(X(0.45), cy + H - hl, 0, 0, 0.40, 0.40),
-            K(xi, Y(0.60), 270, 270, 0.42, 0.42),
-            K(X(0.50), y_cbot, 180, 180, 0.30, 0.42),
-            K(X(0.235), Y(0.38), 108, 262, 0.55, 0.30),
-            K(xw, cy + tb, 196, 270, 0.42, 0.30),
-        ]
-        up_c = chain(upper)
-        lo_c = transform(mirror_y_rev(transform(up_c, shift=(0.0, -cy))), shift=(0.0, cy))
-        body = ensure_ccw(join(up_c, line((xw, cy + tb), (xw, cy - tb)), lo_c))
-        cu = ((xb + rb + xi) / 2.0, (y_cbot + cy + H - hl) / 2.0)
-        cl = (cu[0], 2.0 * cy - cu[1])
-        bellies = (((xb + rb + xi) / 2.0, Y(0.52)), ((xb + rb + xi) / 2.0, Y(-0.52)))
-        balls = ((xb, yb, rb), (xb, 2.0 * cy - yb, rb))
-        strength = 0.60
-    else:
-        j = np.clip(rng.normal(0.0, 0.008 * H, 8), -0.016 * H, 0.016 * H)
-        belly = min(2.75 * w, 0.38 * L)
-        rb = min(1.16 * w, 0.16 * L)
-        xb, yb = X(0.11) + rb, Y(0.72)
-        xi = x_max - belly
-        y_cbot = Y(0.115) + 1.05 * hl + max(0.0, float(j[0]))
-        nx = X(0.32)
-
-        upper = [
-            K(nx, cy, 68, 68, 0.30, 0.44),
-            K(X(0.46) + j[1], Y(0.13) + j[0], 8, 8, 0.40, 0.40),
-            K(X(0.68), Y(0.12), 5, 5, 0.36, 0.36),
-            K(x_max, Y(0.58) + j[2], 90, 90, 0.42, 0.38),
-            K(X(0.50) + j[3], cy + H, 180, 180, 0.42, 0.38),
-            K(X(0.16), Y(0.91), 212, 212, 0.36, 0.40),
-            K(xb - rb, yb, 268, 268, 0.40, c),
-            K(xb + 0.04 * rb, yb - rb, 2, 2, c, c),
-            K(xb + rb, yb + 0.04 * rb, 88, 88, c, c),
-            K(xb + 0.56 * rb, yb + 0.84 * rb, 140, 140, 0.40, 0.40),
-            K(xb - 0.24 * rb, yb + 1.16 * rb, 168, 16, 0.40, 0.30),
-            K(X(0.45), cy + H - 1.05 * hl, 2, 2, 0.40, 0.40),
-            K(xi + j[4], Y(0.60), 271, 271, 0.42, 0.42),
-            K(X(0.50), y_cbot, 182, 182, 0.30, 0.42),
-            K(X(0.19), Y(0.42), 112, 250, 0.56, 0.32),
-            K(X(0.03), Y(0.095), 204, 204, 0.40, 0.30),
-        ]
-        b_r = 0.88 * rb
-        xl, yl_rel = X(0.15) + b_r, 0.74 * H
-        x_max_lo = x_max - 0.05 * L
-        xi_lo = x_max_lo - 0.92 * belly
-        y_cbot_lo = 0.115 * H + 1.1 * hl + max(0.0, float(j[5]))
-        lower_pos = [
-            K(nx, 0.0, 54, 54, 0.30, 0.44),
-            K(X(0.45), 0.11 * H + j[5], 2, 2, 0.40, 0.40),
-            K(X(0.74), 0.15 * H, 20, 20, 0.36, 0.40),
-            K(x_max_lo, 0.52 * H + j[6], 90, 90, 0.42, 0.40),
-            K(X(0.52), 0.98 * H, 180, 180, 0.45, 0.36),
-            K(xl - 0.52 * b_r, yl_rel + 0.88 * b_r, 222, 222, 0.40, 0.40),
-            K(xl - b_r, yl_rel - 0.08 * b_r, 266, 266, c, c),
-            K(xl + 0.08 * b_r, yl_rel - b_r, 0, 0, c, c),
-            K(xl + b_r, yl_rel + 0.08 * b_r, 92, 92, c, 0.40),
-            K(xl + 0.60 * b_r, yl_rel + 1.00 * b_r, 122, 32, 0.40, 0.30),
-            K(X(0.52), 0.98 * H - 1.1 * hl, 0, 0, 0.44, 0.40),
-            K(xi_lo, 0.52 * H, 270, 270, 0.42, 0.42),
-            K(X(0.50), y_cbot_lo, 180, 180, 0.30, 0.42),
-            K(X(0.24), 0.31 * H, 118, 236, 0.50, 0.34),
-            K(X(0.035), 0.085 * H, 200, 200, 0.40, 0.30),
-        ]
-        up_rel = transform(chain(upper), shift=(0.0, -cy))
-        lo_rel = chain(lower_pos)
-        tip = K(xw, 0.01 * H, 246, 294, 0.30, 0.30)
-        lo_end = lower_pos[-1]
-        lo_end_mir = (lo_end[0], -lo_end[1], 180.0 - lo_end[3], 180.0 - lo_end[2], lo_end[5], lo_end[4])
-        u_end = upper[-1]
-        u_end_rel = (u_end[0], u_end[1] - cy, *u_end[2:])
-        body_rel = join(up_rel, chain([u_end_rel, tip, lo_end_mir]), mirror_y_rev(lo_rel))
-        body_rel[:, 0] += 0.030 * body_rel[:, 1]
-        body = ensure_ccw(transform(body_rel, shift=(0.0, cy)))
-
-        cu = ((xb + rb + xi) / 2.0 + 0.015 * H, (y_cbot + cy + H - hl) / 2.0)
-        cl = ((xl + b_r + xi_lo) / 2.0 - 0.015 * H, cy - (y_cbot_lo + 0.98 * H - hl) / 2.0)
-        bellies = (((xb + rb + xi) / 2.0, cy + 0.52 * H), ((xl + b_r + xi_lo) / 2.0, cy - 0.48 * H))
-        balls = ((xb + 0.030 * (yb - cy), yb, rb), (xl - 0.030 * yl_rel, cy - yl_rel, b_r))
-        strength = 1.0
+    upper = [
+        K(nx, cy, 62, 62, 0.30, 0.42),
+        K(X(0.42), Y(0.115), 10, 10, 0.40, 0.40),
+        K(X(0.62), Y(0.102), 0, 0, 0.36, 0.34),
+        K(x_max, Y(0.56), 90, 90, 0.46, 0.42),
+        K(X(0.53), cy + H, 180, 180, 0.45, 0.36),
+        K(X(0.20), Y(0.93), 205, 205, 0.36, 0.40),
+        K(xb - rb, yb, 270, 270, 0.40, c),
+        K(xb, yb - rb, 0, 0, c, c),
+        K(xb + rb, yb, 90, 90, c, c),
+        K(xb + 0.60 * rb, yb + 0.80 * rb, 140, 140, 0.40, 0.40),
+        K(xb - 0.12 * rb, yb + 1.10 * rb, 168, 12, 0.40, 0.30),
+        K(X(0.45), cy + H - hl, 0, 0, 0.40, 0.40),
+        K(xi, Y(0.60), 270, 270, 0.42, 0.42),
+        K(X(0.50), y_cbot, 180, 180, 0.30, 0.42),
+        K(X(0.235), Y(0.38), 108, 262, 0.55, 0.30),
+        K(xw, cy + tb, 196, 270, 0.42, 0.30),
+    ]
+    up_c = chain(upper)
+    lo_c = transform(mirror_y_rev(transform(up_c, shift=(0.0, -cy))), shift=(0.0, cy))
+    body = ensure_ccw(join(up_c, line((xw, cy + tb), (xw, cy - tb)), lo_c))
+    cu = ((xb + rb + xi) / 2.0, (y_cbot + cy + H - hl) / 2.0)
+    cl = (cu[0], 2.0 * cy - cu[1])
+    bellies = (((xb + rb + xi) / 2.0, Y(0.52)), ((xb + rb + xi) / 2.0, Y(-0.52)))
+    balls = ((xb, yb, rb), (xb, 2.0 * cy - yb, rb))
 
     holes = []
     if dryness > 0:
-        d = dryness * strength
+        d = 0.60 * dryness
         for (bcx, bcy), a0, a1 in ((bellies[0], -45, 70), (bellies[1], 45, -70)):
             holes += _dry_streaks(
                 rng,
@@ -800,7 +661,7 @@ def _clef_scroll_body(
 
     bleeds = []
     if bleed > 0:
-        b_eff = bleed * strength
+        b_eff = 0.60 * bleed
         for bx, by, br in balls:
             b_clip = ellipse(bx, by, 1.45 * br, 1.45 * br)
             b_blob = _wobble_blob(rng, bx, by, br * (1.08 + 0.16 * b_eff), br * (1.08 + 0.16 * b_eff), wobble=0.04)
@@ -816,22 +677,20 @@ def _clef_scroll_body(
 
 
 def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: float) -> dict:
-    """构造仰泳海獭双爪在胸前轻托的浑圆珊瑚粉贝壳（饱满圆拱扇面、双爪轻托外下缘不啃蚀贝腰，内刻三道柔和放射扇肋）。"""
+    """构造仰泳海獭双爪在胸前轻托的浑圆珊瑚粉贝壳（全程 G1 圆弧包络、双爪轻托外下缘，内刻三道柔和放射扇肋）。"""
     sx = 0.62 * hw_p
     sy = 0.50 * hw_p
 
-    # 浑圆饱满的珊瑚贝外轮廓：顶部呈饱满圆拱微漾柔波（无尖峰），两侧圆鼓，底部柔和圆收
     shell_right = chain([
-        K(0.0, -0.78 * sy, 0, 0, 0.42, 0.42),  # 浑圆贝底弧
-        K(0.72 * sx, -0.42 * sy, 48, 48, 0.38, 0.38),  # 圆润鼓起的下侧弧
-        K(1.00 * sx, 0.16 * sy, 92, 92, 0.40, 0.40),  # 饱满圆颊最宽处
-        K(0.70 * sx, 0.74 * sy, 148, 148, 0.34, 0.32),  # 右上柔圆瓣弧
-        K(0.38 * sx, 0.78 * sy, 176, 176, 0.30, 0.30),  # 极轻柔微窝，维持整体大圆弧饱满度
-        K(0.0, 0.88 * sy, 180, 180, 0.36, 0.36),  # 圆润顶拱
+        K(0.0, -0.78 * sy, 0, 0, 0.42, 0.42),
+        K(0.72 * sx, -0.42 * sy, 48, 48, 0.38, 0.38),
+        K(1.00 * sx, 0.16 * sy, 92, 92, 0.40, 0.40),
+        K(0.70 * sx, 0.74 * sy, 148, 148, 0.34, 0.32),
+        K(0.38 * sx, 0.78 * sy, 176, 176, 0.30, 0.30),
+        K(0.0, 0.88 * sy, 180, 180, 0.36, 0.36),
     ])
     shell_outer = transform(ensure_ccw(join(shell_right, mirror_x_rev(shell_right))), shift=(xc, sh_y))
 
-    # 贝壳内部三道圆头柔和放射肋纹（中肋 + 左右微弧斜肋）
     rib_mid = ensure_cw(
         transform(
             brush_stroke(
@@ -852,7 +711,6 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     rib_r = ensure_cw(transform(rib_r_loc, shift=(xc, sh_y)))
     rib_l = ensure_cw(transform(mirror_x_rev(rib_r_loc), shift=(xc, sh_y)))
 
-    # 双爪从两侧轻托浑圆贝壳的下侧外缘（不深咬贝腰，完整保留贝壳圆润轮廓！）
     arm_rim_r_loc = brush_stroke(
         np.array([
             [0.90 * hw_p, -0.06 * sy],
@@ -864,7 +722,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     arm_rims = (transform(arm_rim_r_loc, shift=(xc, sh_y)), transform(mirror_x_rev(arm_rim_r_loc), shift=(xc, sh_y)))
 
     paw_r_loc = ensure_ccw(closed([
-        K(0.58 * sx, -0.44 * sy, -82, -68, 0.38, 0.38),  # 轻托在圆贝外下侧的小圆爪尖
+        K(0.58 * sx, -0.44 * sy, -82, -68, 0.38, 0.38),
         K(0.70 * hw_p, -0.50 * sy, -2, 24, 0.36, 0.36),
         K(0.92 * hw_p, 0.02 * sy, 76, 98, 0.36, 0.36),
         K(0.80 * hw_p, 0.34 * sy, 142, 178, 0.36, 0.36),
@@ -881,52 +739,25 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     }
 
 
-def _supine_otter_pillar(p: Params, f: dict, free_ink: bool, rng: np.random.Generator) -> dict:
-    """生成正面仰泳直立捧贝的海獭左粗柱（free_ink=True 时腰尾带书法笔势微扰与顺向飞白）。"""
+def _supine_otter_pillar(f: dict) -> dict:
+    """生成正面仰泳直立捧贝的海獭左粗柱。"""
     S, cy, H = f["S"], f["cy"], f["H"]
     xc, pw = f["x_pillar_c"], f["pillar_w"]
     hw_p = 0.5 * pw
     hy = cy + 0.78 * H
     rh = 1.02 * hw_p
 
-    # 正面仰泳躯干轮廓（free_ink 模式下按 seed 加入极轻微的毛笔边缘呼吸感与顺笔向飞白）
-    j = np.zeros(4) if not free_ink else np.clip(rng.normal(0.0, 0.018 * hw_p, 4), -0.035 * hw_p, 0.035 * hw_p)
     right_col = chain([
         K(0.0, cy - 0.76 * H, 0, 0, 0.38, 0.38),
-        K(0.92 * hw_p + j[0], cy - 0.54 * H, 74, 86, 0.38, 0.38),
-        K(1.02 * hw_p + j[1], cy - 0.06 * H, 90, 92, 0.38, 0.38),
+        K(0.92 * hw_p, cy - 0.54 * H, 74, 86, 0.38, 0.38),
+        K(1.02 * hw_p, cy - 0.06 * H, 90, 92, 0.38, 0.38),
         K(0.94 * hw_p, cy + 0.48 * H, 94, 88, 0.36, 0.36),
         K(1.04 * rh, hy, 86, 94, 0.36, 0.36),
         K(0.72 * rh, cy + 0.95 * H, 138, 148, 0.36, 0.36),
         K(0.0, cy + H, 180, 180, 0.38, 0.38),
     ])
-    left_col = mirror_x_rev(
-        chain([
-            K(0.0, cy - 0.76 * H, 0, 0, 0.38, 0.38),
-            K(0.92 * hw_p + j[2], cy - 0.54 * H, 74, 86, 0.38, 0.38),
-            K(1.02 * hw_p + j[3], cy - 0.06 * H, 90, 92, 0.38, 0.38),
-            K(0.94 * hw_p, cy + 0.48 * H, 94, 88, 0.36, 0.36),
-            K(1.04 * rh, hy, 86, 94, 0.36, 0.36),
-            K(0.72 * rh, cy + 0.95 * H, 138, 148, 0.36, 0.36),
-            K(0.0, cy + H, 180, 180, 0.38, 0.38),
-        ])
-    )
-    otter_torso = transform(ensure_ccw(join(right_col, left_col)), shift=(xc, 0.0))
+    otter_torso = transform(ensure_ccw(join(right_col, mirror_x_rev(right_col))), shift=(xc, 0.0))
 
-    torso_holes = []
-    if free_ink and p.dryness > 0:
-        # 沿仰泳海獭下腰两侧生成克制的顺向飞白毛流（避开中央肚皮与上方扇贝区）
-        torso_holes = _dry_streaks(
-            rng,
-            otter_torso,
-            lambda u: ((xc - 2.0 * hw_p, cy + (-0.18 - 0.48 * u) * H), (1.0, 0.0)),
-            n=1 + round(2 * p.dryness),
-            length=0.45 + 0.30 * p.dryness,
-            width=0.045 + 0.040 * p.dryness,
-            lanes=(0.12, 0.32),
-        )
-
-    # 对称低位小圆耳 + 底部短厚圆尾 + 对称扇形带蹼后足
     ear_r_loc = ellipse(1.00 * rh, hy + 0.16 * rh, 0.21 * rh, 0.17 * rh, deg=-16)
     ear_in_r_loc = ellipse(0.98 * rh, hy + 0.16 * rh, 0.095 * rh, 0.075 * rh, deg=-16)
     ears = (transform(ear_r_loc, shift=(xc, 0.0)), transform(mirror_x_rev(ear_r_loc), shift=(xc, 0.0)))
@@ -965,10 +796,8 @@ def _supine_otter_pillar(p: Params, f: dict, free_ink: bool, rng: np.random.Gene
         transform(mirror_x_rev(fw2_loc), shift=(xc, 0.0)),
     )
 
-    # 腹部暖褐毛垫（略往下收，衬托上方掌中的海扇贝）
     chest_patch = ellipse(xc, cy - 0.14 * H, 0.66 * hw_p, 0.36 * H)
 
-    # 头部桃心奶油色脸颊面罩、双圆眼、菱圆鼻、ω 微笑吻与微垂胡须
     rf = 0.86 * rh
     fcy = cy + 0.78 * H
     face_r = chain([
@@ -1011,12 +840,10 @@ def _supine_otter_pillar(p: Params, f: dict, free_ink: bool, rng: np.random.Gene
         )
         whiskers.extend([transform(w_loc, shift=(xc, fcy)), transform(mirror_x_rev(w_loc), shift=(xc, fcy))])
 
-    # 上胸双爪捧握海扇贝（位于下巴下方 cy + 0.30H 黄金解剖位置）
     shell_pack = _scallop_shell_and_paws(xc, cy + 0.30 * H, hw_p, H, S)
 
     return {
         "torso": otter_torso,
-        "torso_holes": tuple(torso_holes),
         "ears": ears,
         "ear_dots": ear_dots,
         "tail": tail,
@@ -1069,49 +896,36 @@ def _layout_frame(p: Params) -> dict:
     }
 
 
-# ---------------------------------------------------------------- 方案 A & B（同为仰泳捧贝，分端庄正体与行草水墨）
+# ---------------------------------------------------------------- 定稿主生成器
 
 
-def _build_supine_emblem(p: Params, free_ink: bool, variant_key: str, label: str, seed_tag: int) -> Logo:
-    rng = np.random.default_rng([p.seed, seed_tag])
+def build_logo(p: Params | None = None) -> Logo:
+    """构建定稿海獭×中音谱号水墨印章 Logo（原方案 A：Supine Refined）。"""
+    p = Params() if p is None else p
+    rng = np.random.default_rng([p.seed, 0xA01])
     f = _layout_frame(p)
     S, cy, H, w = f["S"], f["cy"], f["H"], f["w"]
 
-    start_deg = 54.0 if free_ink else 148.0
-    enso_ring, enso_holes = _enso_circle(S, p.enso_weight, p.dryness, rng, start_deg=start_deg)
-    thin_bar = _thin_needle_bar(f["x_thin_c"], cy, H, f["thin_w"], needle=free_ink)
-    scroll = _clef_scroll_body(
-        f["xw"], f["x_max"], cy, H, w, asymmetric=free_ink, dryness=p.dryness, bleed=p.bleed, rng=rng
-    )
-    otter = _supine_otter_pillar(p, f, free_ink=free_ink, rng=rng)
+    enso_ring, enso_holes = _enso_circle(S, p.enso_weight, p.dryness, rng)
+    x0_thin = f["x_thin_c"] - 0.5 * f["thin_w"]
+    thin_bar = rounded_rect(x0_thin, cy - H, x0_thin + f["thin_w"], cy + H, 0.46 * f["thin_w"])
+    scroll = _clef_scroll_body(f["xw"], f["x_max"], cy, H, w, dryness=p.dryness, bleed=p.bleed, rng=rng)
+    otter = _supine_otter_pillar(f)
     sh = otter["shell"]
 
-    # 底部克制的写意水纹（无任何朱砂小印）
     waves = []
-    if not free_ink:
-        w1 = np.array([[-0.24 * S, -0.335 * S], [0.0, -0.375 * S], [0.24 * S, -0.335 * S]])
-        waves.append(brush_stroke(w1, np.array([0.003, 0.013 * (0.65 + 0.5 * p.enso_weight), 0.003]) * S))
-        if p.enso_weight > 0.25:
-            w2 = np.array([[-0.13 * S, -0.405 * S], [0.0, -0.422 * S], [0.13 * S, -0.405 * S]])
-            waves.append(brush_stroke(w2, np.array([0.0025, 0.009 * (0.5 + 0.5 * p.enso_weight), 0.0025]) * S))
-    else:
-        w1 = np.array([
-            [-0.25 * S, -0.328 * S],
-            [-0.10 * S, -0.374 * S],
-            [0.06 * S, -0.380 * S],
-            [0.22 * S, -0.340 * S],
-        ])
-        waves.append(brush_stroke(w1, np.array([0.003, 0.013, 0.015, 0.003]) * (0.65 + 0.5 * p.enso_weight) * S))
-        if p.enso_weight > 0.20:
-            w2 = np.array([[-0.14 * S, -0.406 * S], [0.02 * S, -0.424 * S], [0.15 * S, -0.400 * S]])
-            waves.append(brush_stroke(w2, np.array([0.0025, 0.0095 * (0.5 + 0.5 * p.enso_weight), 0.0025]) * S))
+    w1 = np.array([[-0.24 * S, -0.335 * S], [0.0, -0.375 * S], [0.24 * S, -0.335 * S]])
+    waves.append(brush_stroke(w1, np.array([0.003, 0.013 * (0.65 + 0.5 * p.enso_weight), 0.003]) * S))
+    if p.enso_weight > 0.25:
+        w2 = np.array([[-0.13 * S, -0.405 * S], [0.0, -0.422 * S], [0.13 * S, -0.405 * S]])
+        waves.append(brush_stroke(w2, np.array([0.0025, 0.009 * (0.5 + 0.5 * p.enso_weight), 0.0025]) * S))
 
     layers = (
         *scroll["bleeds"],
         Layer("ocean", (enso_ring,), tuple(enso_holes), tag="enso"),
         Layer("ocean", tuple(waves), (), tag="wave"),
         Layer("fur", (*otter["flips"], otter["tail"], *otter["ears"]), (), tag="otter_pillar"),
-        Layer("fur", (otter["torso"],), otter["torso_holes"], tag="otter_pillar"),
+        Layer("fur", (otter["torso"],), (), tag="otter_pillar"),
         Layer("chest", (otter["chest_patch"],), (), tag="otter_pillar"),
         Layer("cream", (*otter["ear_dots"], *otter["fwebs"], otter["face_mask"], *sh["arm_rims"]), (), tag="otter_face"),
         Layer("shell", (sh["shell_outer"],), sh["shell_holes"], tag="otter_shell"),
@@ -1122,8 +936,7 @@ def _build_supine_emblem(p: Params, free_ink: bool, variant_key: str, label: str
         Layer("fur", (scroll["body"],), scroll["holes"], tag="clef_body"),
     )
     return Logo(
-        variant_key,
-        label,
+        "Supine Otter Alto Clef",
         layers,
         scroll["notch"],
         scroll["counters"],
@@ -1132,31 +945,6 @@ def _build_supine_emblem(p: Params, free_ink: bool, variant_key: str, label: str
         (cy - H, cy + H),
         S,
     )
-
-
-def variant_a(p: Params) -> Logo:
-    """A 端庄雅致：仰泳海獭双爪捧扇贝作左粗柱 + 垂露圆端细竖画 + 对称双卷谱身 + 左上留白圆相。"""
-    return _build_supine_emblem(p, free_ink=False, variant_key="a", label="A supine refined", seed_tag=0xA01)
-
-
-def variant_b(p: Params) -> Logo:
-    """B 行草水墨：仰泳海獭双爪捧扇贝作左粗柱（带顺向飞白）+ 朱砂悬针细竖画 + 行草双卷谱身 + 右上留白圆相。"""
-    return _build_supine_emblem(p, free_ink=True, variant_key="b", label="B supine free ink", seed_tag=0xB02)
-
-
-# ---------------------------------------------------------------- 方案注册与查询
-
-
-VARIANTS = {
-    "a": ("A supine refined", variant_a),
-    "b": ("B supine free ink", variant_b),
-}
-
-
-def get_variant(key: str):
-    if key not in VARIANTS:
-        raise ValueError(f"未知方案 {key!r}，可选 {tuple(VARIANTS)}")
-    return VARIANTS[key][1]
 
 
 def silhouette(logo: Logo) -> Logo:
@@ -1188,11 +976,7 @@ def union_bbox(boxes) -> tuple[float, float, float, float]:
     return float(arr[:, 0].min()), float(arr[:, 1].min()), float(arr[:, 2].max()), float(arr[:, 3].max())
 
 
-def common_bbox(p: Params) -> tuple[float, float, float, float]:
-    return square_bbox(union_bbox(logo_bbox(fn(p)) for _, fn in VARIANTS.values()))
-
-
-def draw_logo(ax, logo: Logo, palette: str | Palette = "sumi", bbox=None) -> None:
+def draw_logo(ax, logo: Logo, palette: str | Palette = DEFAULT_PALETTE, bbox=None) -> None:
     """在指定 matplotlib Axes 上绘制水墨海獭谱号印章 Logo。"""
     pal = get_palette(palette)
     x0, y0, x1, y1 = square_bbox(logo_bbox(logo)) if bbox is None else bbox
@@ -1219,7 +1003,7 @@ def draw_logo(ax, logo: Logo, palette: str | Palette = "sumi", bbox=None) -> Non
     ax.axis("off")
 
 
-def render(logo: Logo, palette: str | Palette = "sumi", fig_size: float = 4.0, bbox=None) -> Figure:
+def render(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, fig_size: float = 4.0, bbox=None) -> Figure:
     pal = get_palette(palette)
     fig = Figure(figsize=(fig_size, fig_size), facecolor=pal.bg)
     FigureCanvasAgg(fig)
@@ -1227,7 +1011,7 @@ def render(logo: Logo, palette: str | Palette = "sumi", fig_size: float = 4.0, b
     return fig
 
 
-def rasterize(logo: Logo, palette: str | Palette = "sumi", px: int = 64) -> np.ndarray:
+def rasterize(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, px: int = 64) -> np.ndarray:
     """按精确像素尺寸栅格化为 (px, px, 4) uint8 数组。"""
     fig = render(logo, palette, fig_size=1.0)
     fig.set_dpi(px)
@@ -1236,142 +1020,140 @@ def rasterize(logo: Logo, palette: str | Palette = "sumi", px: int = 64) -> np.n
 
 
 def compare_figure(p: Params | None = None, palettes=None) -> Figure:
-    """两套仰泳捧贝方案 × 6 套配色全景矩阵。"""
+    """定稿方案在三套保留配色（pacific / sunset / mono）下的并排总览图。"""
     p = Params() if p is None else p
-    pal_list = [*PALETTES.keys(), "mono", "mono_dark"] if palettes is None else palettes
-    bbox = common_bbox(p)
-    fig = Figure(figsize=(2.45 * len(pal_list), 2.75 * len(VARIANTS)), facecolor="#FFFFFF")
+    pal_list = tuple(PALETTES) if palettes is None else tuple(palettes)
+    lg = build_logo(p)
+    bbox = square_bbox(logo_bbox(lg))
+    fig = Figure(figsize=(3.4 * len(pal_list), 3.7), facecolor="#FFFFFF")
     FigureCanvasAgg(fig)
-    axes = fig.subplots(len(VARIANTS), len(pal_list), squeeze=False)
-    for row, (key, (_, fn)) in zip(axes, VARIANTS.items()):
-        lg = fn(p)
-        for ax, pal_key in zip(row, pal_list):
-            draw_logo(ax, lg, pal_key, bbox=bbox)
-            pal_label = pal_key if isinstance(pal_key, str) else pal_key.name
-            ax.set_title(f"{key.upper()} · {pal_label}", fontsize=9)
+    axes = fig.subplots(1, len(pal_list), squeeze=False)[0]
+    for ax, pal_key in zip(axes, pal_list):
+        draw_logo(ax, lg, pal_key, bbox=bbox)
+        pal_label = pal_key if isinstance(pal_key, str) else pal_key.name
+        ax.set_title(pal_label, fontsize=10)
     fig.tight_layout()
     return fig
 
 
-def breakdown_figure(p: Params | None = None, palette: str | Palette = "sumi") -> Figure:
-    """五步笔画拆解：1 仰泳海獭左柱 → 2 掌中海扇贝与双爪 → 3 细竖画与双卷谱身 → 4 面罩与飞白镂空 → 5 完整圆相印章。"""
+def breakdown_figure(p: Params | None = None, palette: str | Palette = DEFAULT_PALETTE) -> Figure:
+    """五步笔画拆解：1 仰泳海獭左柱 → 2 掌中珊瑚贝与双爪 → 3 细竖画与双卷谱身 → 4 面罩与飞白镂空 → 5 完整印章。"""
     p = Params() if p is None else p
     pal = get_palette(palette)
-    bbox = common_bbox(p)
+    lg = build_logo(p)
+    bbox = square_bbox(logo_bbox(lg))
     cols = [
         "1 · Supine Otter Pillar",
-        "2 · Scallop Shell in Paws",
+        "2 · Coral Shell in Paws",
         "3 · Thin Bar & C-Scrolls",
         "4 · Face & Dry-Brush Holes",
         "5 · Assembled Emblem",
     ]
-    fig = Figure(figsize=(2.8 * len(cols), 3.1 * len(VARIANTS)), facecolor="#FFFFFF")
+    fig = Figure(figsize=(2.8 * len(cols), 3.2), facecolor="#FFFFFF")
     FigureCanvasAgg(fig)
-    axes = fig.subplots(len(VARIANTS), len(cols), squeeze=False)
+    axes = fig.subplots(1, len(cols), squeeze=False)[0]
 
-    for row, (key, (_, fn)) in zip(axes, VARIANTS.items()):
-        lg = fn(p)
-        for ci, (ax, title) in enumerate(zip(row, cols)):
-            ax.add_patch(Rectangle(bbox[:2], bbox[2] - bbox[0], bbox[3] - bbox[1], facecolor=pal.bg, edgecolor="none", zorder=0))
-            ghost = to_path(lg.solid_outers)
-            ax.add_patch(PathPatch(ghost, facecolor="none", edgecolor="#C6CACF", lw=0.6, zorder=1))
+    for ci, (ax, title) in enumerate(zip(axes, cols)):
+        ax.add_patch(Rectangle(bbox[:2], bbox[2] - bbox[0], bbox[3] - bbox[1], facecolor=pal.bg, edgecolor="none", zorder=0))
+        ghost = to_path(lg.solid_outers)
+        ax.add_patch(PathPatch(ghost, facecolor="none", edgecolor="#C6CACF", lw=0.6, zorder=1))
 
-            if ci == 0:
-                for lyr in lg.layers:
-                    if lyr.tag == "otter_pillar":
-                        ax.add_patch(PathPatch(to_path([*lyr.outers, *lyr.holes]), facecolor=pal.resolve(lyr.role), edgecolor="none", zorder=2))
-                ax.plot(*lg.otter_nose, "o", ms=4.5, color=pal.accent, mec="white", zorder=4)
-            elif ci == 1:
-                for lyr in lg.layers:
-                    if lyr.tag == "otter_pillar" and lyr.role == "fur":
-                        ax.add_patch(PathPatch(to_path(lyr.outers), facecolor="#DDD6C8", edgecolor="none", zorder=2))
-                for lyr in lg.layers:
-                    if lyr.tag == "otter_shell":
-                        ax.add_patch(PathPatch(to_path([*lyr.outers, *lyr.holes]), facecolor=pal.shell, edgecolor=pal.fur, lw=0.7, zorder=3))
-                # 叠上最后一层双爪
-                paw_lyr = [lyr for lyr in lg.layers if lyr.tag == "otter_pillar"][-1]
-                ax.add_patch(PathPatch(to_path(paw_lyr.outers), facecolor=pal.fur, edgecolor="none", zorder=4))
-            elif ci == 2:
-                for lyr in lg.layers:
-                    if lyr.tag in ("clef_thin", "clef_body"):
-                        ax.add_patch(PathPatch(to_path([*lyr.outers, *lyr.holes]), facecolor=pal.resolve(lyr.role), edgecolor="none", zorder=2))
-                ax.axhline(lg.c_notch[1], color=pal.accent, lw=0.8, ls="--", zorder=3)
-                ax.plot(*lg.c_notch, "o", ms=5, color=pal.accent, mec="white", zorder=4)
-                for cx, cy in lg.clef_counters:
-                    ax.plot(cx, cy, "x", ms=5.5, mew=1.4, color=pal.accent, zorder=4)
-            elif ci == 3:
-                for lyr in lg.layers:
-                    if lyr.tag == "otter_face":
-                        ax.add_patch(PathPatch(to_path(lyr.outers), facecolor=pal.resolve(lyr.role), edgecolor="#CFC6B6", lw=0.4, zorder=2))
-                    if lyr.holes and lyr.tag != "otter_shell":
-                        ax.add_patch(PathPatch(to_path(lyr.holes), facecolor=pal.accent, edgecolor="none", zorder=3))
-            else:
-                draw_logo(ax, lg, pal, bbox=bbox)
+        if ci == 0:
+            for lyr in lg.layers:
+                if lyr.tag == "otter_pillar":
+                    ax.add_patch(PathPatch(to_path([*lyr.outers, *lyr.holes]), facecolor=pal.resolve(lyr.role), edgecolor="none", zorder=2))
+            ax.plot(*lg.otter_nose, "o", ms=4.5, color=pal.accent, mec="white", zorder=4)
+        elif ci == 1:
+            for lyr in lg.layers:
+                if lyr.tag == "otter_pillar" and lyr.role == "fur":
+                    ax.add_patch(PathPatch(to_path(lyr.outers), facecolor="#DCE3EA", edgecolor="none", zorder=2))
+            for lyr in lg.layers:
+                if lyr.tag == "otter_shell":
+                    ax.add_patch(PathPatch(to_path([*lyr.outers, *lyr.holes]), facecolor=pal.resolve("shell"), edgecolor=pal.fur, lw=0.7, zorder=3))
+            paw_lyr = [lyr for lyr in lg.layers if lyr.tag == "otter_pillar"][-1]
+            ax.add_patch(PathPatch(to_path(paw_lyr.outers), facecolor=pal.fur, edgecolor="none", zorder=4))
+        elif ci == 2:
+            for lyr in lg.layers:
+                if lyr.tag in ("clef_thin", "clef_body"):
+                    ax.add_patch(PathPatch(to_path([*lyr.outers, *lyr.holes]), facecolor=pal.resolve(lyr.role), edgecolor="none", zorder=2))
+            ax.axhline(lg.c_notch[1], color=pal.accent, lw=0.8, ls="--", zorder=3)
+            ax.plot(*lg.c_notch, "o", ms=5, color=pal.accent, mec="white", zorder=4)
+            for cx, cy in lg.clef_counters:
+                ax.plot(cx, cy, "x", ms=5.5, mew=1.4, color=pal.accent, zorder=4)
+        elif ci == 3:
+            for lyr in lg.layers:
+                if lyr.tag == "otter_face":
+                    ax.add_patch(PathPatch(to_path(lyr.outers), facecolor=pal.resolve(lyr.role), edgecolor="#C5CDD5", lw=0.4, zorder=2))
+                if lyr.holes and lyr.tag != "otter_shell":
+                    ax.add_patch(PathPatch(to_path(lyr.holes), facecolor=pal.accent, edgecolor="none", zorder=3))
+        else:
+            draw_logo(ax, lg, pal, bbox=bbox)
 
-            ax.set_xlim(bbox[0], bbox[2])
-            ax.set_ylim(bbox[1], bbox[3])
-            ax.set_aspect("equal")
-            ax.axis("off")
-            ax.set_title(f"{key.upper()} · {title}", fontsize=8.5)
+        ax.set_xlim(bbox[0], bbox[2])
+        ax.set_ylim(bbox[1], bbox[3])
+        ax.set_aspect("equal")
+        ax.axis("off")
+        ax.set_title(title, fontsize=9)
 
     fig.tight_layout()
     return fig
 
 
-def small_scale_figure(p: Params | None = None, palette: str | Palette = "sumi") -> Figure:
-    """32px / 64px 真实像素栅格化测试图（含彩色与单色剪影）。"""
+def small_scale_figure(p: Params | None = None) -> Figure:
+    """32px / 64px 真实像素栅格化测试图（覆盖 pacific / sunset / mono 三套配色）。"""
     p = Params() if p is None else p
-    fig = Figure(figsize=(2.4 * 2 * len(VARIANTS), 4.6), facecolor="#FFFFFF")
+    lg = build_logo(p)
+    pal_keys = tuple(PALETTES)
+    fig = Figure(figsize=(2.6 * len(pal_keys), 4.8), facecolor="#FFFFFF")
     FigureCanvasAgg(fig)
-    axes = fig.subplots(2, 2 * len(VARIANTS), squeeze=False)
-    for col, (key, (_, fn)) in enumerate(VARIANTS.items()):
-        lg = fn(p)
-        for row, px in enumerate((32, 64)):
-            for j, (pal_name, pal_obj) in enumerate((("color", palette), ("mono", MONO))):
-                ax = axes[row, 2 * col + j]
-                ax.imshow(rasterize(lg, pal_obj, px=px), interpolation="nearest")
-                ax.set_title(f"{key.upper()} {pal_name} @ {px}px", fontsize=8.5)
-                ax.axis("off")
-    fig.tight_layout()
-    return fig
-
-
-def avatar_figure(p: Params | None = None, palette: str | Palette = "sumi") -> Figure:
-    """模拟社交主页圆形头像裁切效果（上行宣纸/海洋彩色主题，下行深底单色主题）。"""
-    p = Params() if p is None else p
-    fig = Figure(figsize=(3.1 * len(VARIANTS), 5.6), facecolor="#F3F4F6")
-    FigureCanvasAgg(fig)
-    axes = fig.subplots(2, len(VARIANTS), squeeze=False)
-    for col, (key, (label, fn)) in enumerate(VARIANTS.items()):
-        lg = fn(p)
-        box = square_bbox(logo_bbox(lg), pad=0.07)
-        cx, cy = 0.5 * (box[0] + box[2]), 0.5 * (box[1] + box[3])
-        rad = 0.488 * (box[2] - box[0])
-        disc = to_path([ellipse(cx, cy, rad, rad)])
-        for row, (mode_name, pal_obj) in enumerate((("Color Avatar", palette), ("Dark Avatar", MONO_DARK))):
+    axes = fig.subplots(2, len(pal_keys), squeeze=False)
+    for row, px in enumerate((32, 64)):
+        for col, pal_key in enumerate(pal_keys):
             ax = axes[row, col]
-            draw_logo(ax, lg, pal_obj, bbox=box)
-            for patch in list(ax.patches):
-                patch.set_clip_path(disc, ax.transData)
-            ax.add_patch(PathPatch(disc, facecolor="none", edgecolor="#D1D5DB", lw=1.2, zorder=50))
-            ax.set_title(f"{label} · {mode_name}", fontsize=9.5)
+            ax.imshow(rasterize(lg, pal_key, px=px), interpolation="nearest")
+            ax.set_title(f"{pal_key} @ {px}px", fontsize=9)
+            ax.axis("off")
     fig.tight_layout()
     return fig
 
 
-def export_all(outdir: str | Path = "out", p: Params | None = None, palette: str = "sumi") -> dict[str, Path]:
-    """导出两套仰泳捧贝海獭谱号印章的 SVG / 512px PNG，以及对比图、拆解图、圆形头像与小尺寸测试图。"""
+def avatar_figure(p: Params | None = None) -> Figure:
+    """模拟社交主页圆形头像裁切效果（覆盖 pacific / sunset / mono 三套配色）。"""
+    p = Params() if p is None else p
+    lg = build_logo(p)
+    pal_keys = tuple(PALETTES)
+    box = square_bbox(logo_bbox(lg), pad=0.07)
+    cx, cy = 0.5 * (box[0] + box[2]), 0.5 * (box[1] + box[3])
+    rad = 0.488 * (box[2] - box[0])
+    disc = to_path([ellipse(cx, cy, rad, rad)])
+
+    fig = Figure(figsize=(3.1 * len(pal_keys), 3.3), facecolor="#F3F4F6")
+    FigureCanvasAgg(fig)
+    axes = fig.subplots(1, len(pal_keys), squeeze=False)[0]
+    for ax, pal_key in zip(axes, pal_keys):
+        draw_logo(ax, lg, pal_key, bbox=box)
+        for patch in list(ax.patches):
+            patch.set_clip_path(disc, ax.transData)
+        ax.add_patch(PathPatch(disc, facecolor="none", edgecolor="#D1D5DB", lw=1.2, zorder=50))
+        ax.set_title(f"{pal_key} · Avatar", fontsize=9.5)
+    fig.tight_layout()
+    return fig
+
+
+def export_all(outdir: str | Path = "out", p: Params | None = None) -> dict[str, Path]:
+    """导出 pacific / sunset / mono 三套配色的纯矢量 SVG 与 512px PNG，以及对比图、拆解图、圆形头像与小尺寸测试图。"""
     p = Params() if p is None else p
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     written: dict[str, Path] = {}
 
-    for key, (_, fn) in VARIANTS.items():
-        lg = fn(p)
-        validate_logo(lg)
-        fig = render(lg, palette, fig_size=4.0)
+    lg = build_logo(p)
+    validate_logo(lg)
+
+    for pal_key in PALETTES:
+        fig = render(lg, pal_key, fig_size=4.0)
         for ext in ("png", "svg"):
-            path = outdir / f"variant_{key}.{ext}"
+            path = outdir / f"logo_{pal_key}.{ext}"
             fig.savefig(
                 path,
                 dpi=128,
@@ -1382,9 +1164,9 @@ def export_all(outdir: str | Path = "out", p: Params | None = None, palette: str
 
     for name, fig in (
         ("compare.png", compare_figure(p)),
-        ("breakdown.png", breakdown_figure(p, palette)),
-        ("small_scale.png", small_scale_figure(p, palette)),
-        ("avatars.png", avatar_figure(p, palette)),
+        ("breakdown.png", breakdown_figure(p, DEFAULT_PALETTE)),
+        ("small_scale.png", small_scale_figure(p)),
+        ("avatars.png", avatar_figure(p)),
     ):
         path = outdir / name
         fig.savefig(path, dpi=120, facecolor="#FFFFFF")
