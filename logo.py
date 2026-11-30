@@ -78,7 +78,7 @@ class Palette(NamedTuple):
     bg: str  # 宣纸 / 海沫底色
     fur: str  # 主墨 / 海獭深褐毛色（海獭左粗柱与谱号双卷同色，凝聚为一体谱号）
     cream: str  # 海獭脸颊留白与奶油色细节（单色下映射为 bg 负空间）
-    shell: str  # 海獭掌中海扇贝珠光暖色（单色下映射为 bg 负空间）
+    shell: str  # 海獭掌中海扇贝珊瑚粉/樱贝色（单色下映射为 bg 负空间）
     ocean: str  # 圆相外环与海浪色（深海青 / 花青墨）
     accent: str  # 中部细竖画（朱砂 / 丹珀 / 冰青）
     detail: str  # 眼眸、鼻头与胡须浓墨细节
@@ -105,44 +105,44 @@ class Palette(NamedTuple):
 
 PALETTES: dict[str, Palette] = {
     "sumi": Palette(
-        name="松烟宣纸（焦墨·宣白·朱砂·花青）",
+        name="松烟宣纸（焦墨·宣白·珊瑚粉·朱砂·花青）",
         bg="#F6F1E5",
         fur="#1B1917",
         cream="#F4ECDC",
-        shell="#EFE0C4",
+        shell="#F29B94",
         ocean="#263B4D",
         accent="#BF352B",
         detail="#110F0E",
         chest="#35302B",
     ),
     "kelp": Palette(
-        name="巨藻海湾（浓褐·奶油·海青·丹珀）",
+        name="巨藻海湾（浓褐·奶油·珊瑚粉·海青·丹珀）",
         bg="#FAF6EC",
         fur="#362218",
         cream="#F6E7CE",
-        shell="#F5D5A3",
+        shell="#F4978E",
         ocean="#145862",
         accent="#CC582A",
         detail="#1A110C",
         chest="#583828",
     ),
     "pacific": Palette(
-        name="北太平洋（深棕·银霜·深海蓝·冰青）",
+        name="北太平洋（深棕·银霜·樱贝粉·深海蓝）",
         bg="#F4F8FB",
         fur="#28201D",
         cream="#EFEAE2",
-        shell="#E8DFCE",
+        shell="#F29CA3",
         ocean="#1B3F63",
         accent="#2B7FA6",
         detail="#14100F",
         chest="#463731",
     ),
     "sunset": Palette(
-        name="暖潮落日（可可·奶白·珊瑚朱·潮青）",
+        name="暖潮落日（可可·奶白·珊瑚粉·潮青）",
         bg="#FCF4E6",
         fur="#472A1C",
         cream="#FFF0D5",
-        shell="#F9D5A7",
+        shell="#F69489",
         ocean="#1E6562",
         accent="#C84632",
         detail="#20120B",
@@ -816,58 +816,59 @@ def _clef_scroll_body(
 
 
 def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: float) -> dict:
-    """构造仰泳海獭双爪在胸前捧握的海扇贝（饱满圆润扇面、底带铰合贝耳、内刻顺时针放射扇肋）。"""
+    """构造仰泳海獭双爪在胸前轻托的浑圆珊瑚粉贝壳（饱满圆拱扇面、双爪轻托外下缘不啃蚀贝腰，内刻三道柔和放射扇肋）。"""
     sx = 0.62 * hw_p
-    sy = 0.48 * hw_p
+    sy = 0.50 * hw_p
 
-    # 左右对称五瓣饱满海扇贝外轮廓（从底端贝耳铰合处逆时针绕右翼、外瓣、侧瓣至中主瓣峰，再镜像闭合）
+    # 浑圆饱满的珊瑚贝外轮廓：顶部呈饱满圆拱微漾柔波（无尖峰），两侧圆鼓，底部柔和圆收
     shell_right = chain([
-        K(0.0, -0.82 * sy, 0, 0, 0.34, 0.34),  # 扇贝底端铰合中点
-        K(0.36 * sx, -0.76 * sy, 8, 56, 0.34, 0.34),  # 底部贝耳转入扇翼斜边
-        K(1.00 * sx, 0.14 * sy, 66, 98, 0.36, 0.34),  # 右侧扇翼最宽处
-        K(0.76 * sx, 0.64 * sy, 132, 165, 0.32, 0.30),  # 外侧扇瓣圆峰
-        K(0.48 * sx, 0.58 * sy, 198, 148, 0.28, 0.28),  # 瓣间浅谷 1
-        K(0.28 * sx, 0.80 * sy, 138, 172, 0.30, 0.28),  # 内侧扇瓣圆峰
-        K(0.12 * sx, 0.74 * sy, 196, 156, 0.28, 0.28),  # 瓣间浅谷 2
-        K(0.0, 0.88 * sy, 180, 180, 0.32, 0.32),  # 中央扇瓣最高峰
+        K(0.0, -0.78 * sy, 0, 0, 0.42, 0.42),  # 浑圆贝底弧
+        K(0.72 * sx, -0.42 * sy, 48, 48, 0.38, 0.38),  # 圆润鼓起的下侧弧
+        K(1.00 * sx, 0.16 * sy, 92, 92, 0.40, 0.40),  # 饱满圆颊最宽处
+        K(0.70 * sx, 0.74 * sy, 148, 148, 0.34, 0.32),  # 右上柔圆瓣弧
+        K(0.38 * sx, 0.78 * sy, 176, 176, 0.30, 0.30),  # 极轻柔微窝，维持整体大圆弧饱满度
+        K(0.0, 0.88 * sy, 180, 180, 0.36, 0.36),  # 圆润顶拱
     ])
     shell_outer = transform(ensure_ccw(join(shell_right, mirror_x_rev(shell_right))), shift=(xc, sh_y))
 
-    # 扇贝内部三道顺时针放射状扇肋凹槽（中肋 + 左右斜肋，按 nonzero 环绕露出底层深色，扇贝纹理一目了然！）
+    # 贝壳内部三道圆头柔和放射肋纹（中肋 + 左右微弧斜肋）
     rib_mid = ensure_cw(
         transform(
             brush_stroke(
-                np.array([[0.0, -0.44 * sy], [0.0, 0.02 * sy], [0.0, 0.48 * sy]]),
-                np.array([0.0018 * S, 0.0028 * S, 0.0018 * S]),
+                np.array([[0.0, -0.38 * sy], [0.0, 0.04 * sy], [0.0, 0.44 * sy]]),
+                np.array([0.0020 * S, 0.0028 * S, 0.0020 * S]),
+                blunt_start=True,
+                blunt_end=True,
             ),
             shift=(xc, sh_y),
         )
     )
     rib_r_loc = brush_stroke(
-        np.array([[0.12 * sx, -0.40 * sy], [0.26 * sx, 0.02 * sy], [0.40 * sx, 0.40 * sy]]),
-        np.array([0.0018 * S, 0.0028 * S, 0.0018 * S]),
+        np.array([[0.15 * sx, -0.32 * sy], [0.29 * sx, 0.04 * sy], [0.43 * sx, 0.38 * sy]]),
+        np.array([0.0019 * S, 0.0026 * S, 0.0019 * S]),
+        blunt_start=True,
+        blunt_end=True,
     )
     rib_r = ensure_cw(transform(rib_r_loc, shift=(xc, sh_y)))
     rib_l = ensure_cw(transform(mirror_x_rev(rib_r_loc), shift=(xc, sh_y)))
 
-    # 两侧从肩臂伸入捧住扇贝下侧翼的圆润小前爪：
-    # 下缘配一道完整顺滑的月牙高光（绝无断裂杂点），深色圆爪尖自然搭在亮色扇贝左右下侧！
+    # 双爪从两侧轻托浑圆贝壳的下侧外缘（不深咬贝腰，完整保留贝壳圆润轮廓！）
     arm_rim_r_loc = brush_stroke(
         np.array([
-            [0.88 * hw_p, -0.02 * sy],
-            [0.72 * hw_p, -0.52 * sy],
-            [0.44 * hw_p, -0.54 * sy],
+            [0.90 * hw_p, -0.06 * sy],
+            [0.74 * hw_p, -0.58 * sy],
+            [0.44 * hw_p, -0.62 * sy],
         ]),
         np.array([0.0022 * S, 0.0044 * S, 0.0024 * S]),
     )
     arm_rims = (transform(arm_rim_r_loc, shift=(xc, sh_y)), transform(mirror_x_rev(arm_rim_r_loc), shift=(xc, sh_y)))
 
     paw_r_loc = ensure_ccw(closed([
-        K(0.36 * sx, -0.28 * sy, -85, -72, 0.36, 0.36),  # 搭在亮色扇贝侧翼上的圆润爪尖
-        K(0.64 * hw_p, -0.42 * sy, -4, 22, 0.36, 0.36),  # 小臂下弧（紧贴高光月牙内侧）
-        K(0.90 * hw_p, 0.08 * sy, 74, 96, 0.36, 0.36),  # 外肘连肩
-        K(0.76 * hw_p, 0.44 * sy, 138, 175, 0.36, 0.36),  # 小臂上弧
-        K(0.50 * sx, 0.14 * sy, -142, -116, 0.36, 0.36),
+        K(0.58 * sx, -0.44 * sy, -82, -68, 0.38, 0.38),  # 轻托在圆贝外下侧的小圆爪尖
+        K(0.70 * hw_p, -0.50 * sy, -2, 24, 0.36, 0.36),
+        K(0.92 * hw_p, 0.02 * sy, 76, 98, 0.36, 0.36),
+        K(0.80 * hw_p, 0.34 * sy, 142, 178, 0.36, 0.36),
+        K(0.76 * sx, -0.02 * sy, -135, -112, 0.38, 0.38),
     ]))
     paws = (transform(paw_r_loc, shift=(xc, sh_y)), transform(mirror_x_rev(paw_r_loc), shift=(xc, sh_y)))
 
