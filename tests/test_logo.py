@@ -63,7 +63,8 @@ def test_locked_defaults_and_palettes():
     assert DEFAULT.enso_weight == pytest.approx(0.35)
     assert DEFAULT.dryness == pytest.approx(0.35)
     assert DEFAULT.seed == 42
-    assert tuple(logo.PALETTES) == ("pacific", "sunset", "mono")
+    assert logo.DEFAULT_PALETTE == "sunset"
+    assert tuple(logo.PALETTES) == ("sunset", "pacific", "mono")
     for removed in ("sumi", "kelp", "mono_dark"):
         with pytest.raises(ValueError):
             logo.get_palette(removed)

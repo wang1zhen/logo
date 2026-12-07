@@ -1,12 +1,8 @@
-"""海獭（Enhydra lutris）× 中音谱号（Alto Clef）水墨印章个人 Logo 生成器。
+"""海獭 × 中音谱号（Alto Clef）水墨 Logo 生成器。
 
-定稿方案（Supine Refined）：
-- **仰泳海獭取代最左粗竖画**：正面仰泳直立的海獭化作中音谱号最左侧粗竖柱——对称低位小圆耳、宽圆奶油色桃心脸与 ω 胡须垫朝上，上胸双爪轻托一片浑圆珊瑚粉海扇贝，柱底收为短厚圆尾与对称扇形后蹼。
-- **三部合一成谱**：海獭左粗柱 + 中部垂露圆端细竖画 + 右侧上下对称双卷谱身（中腰向左尖凹指明中央 C），凝聚为完整的中音谱号。
-- **一笔圆相印章**：外统摄于左上留白的一笔圆相（Ensō）飞白毛笔圆环与底部两缕静谧写意水纹之中。
-- **三套精选配色**：`pacific`（北太平洋，默认）、`sunset`（暖潮落日）、`mono`（单色白底）。
-
-所有图形均为独立手绘的闭合三次 Bézier 复合路径：外轮廓逆时针、飞白与扇贝肋纹顺时针，按 nonzero 规则镂空，无字体依赖，SVG 无栅格图嵌入。
+仰泳海獭作谱号左侧粗竖画，配细竖画、对称双卷与一笔圆相（Ensō）外环。
+全部图形为闭合三次 Bézier 路径：外轮廓逆时针，镂空顺时针（nonzero 规则）。
+配色：`sunset`（默认）、`pacific`、`mono`。
 """
 
 from __future__ import annotations
@@ -24,7 +20,7 @@ from matplotlib.path import Path as MplPath
 
 SEED_MAX = 2**32 - 1
 CLEF_WEIGHT_MIN, CLEF_WEIGHT_MAX = 0.04, 0.09
-DEFAULT_PALETTE = "pacific"
+DEFAULT_PALETTE = "sunset"
 
 
 # ---------------------------------------------------------------- 参数与配色
@@ -32,15 +28,15 @@ DEFAULT_PALETTE = "pacific"
 
 @dataclass(frozen=True)
 class Params:
-    """海獭谱号水墨印章控制参数。"""
+    """Logo 参数。"""
 
-    size: float = 4.0  # 徽章画幅基准尺度（> 0）
-    clef_weight: float = 0.28  # 谱号与海獭左竖柱基础粗细 [0.04·size, 0.09·size]
-    otter_plumpness: float = 0.7  # 海獭横向丰满圆润度 [0, 1]：0 偏修长苗条，1 偏圆胖蓬松（身高不变）
-    enso_weight: float = 0.35  # 圆相外环与底部水纹笔力粗细 [0, 1]
-    dryness: float = 0.35  # 顺笔向飞白镂空强度 [0, 1]，0 = 无飞白纯实心
-    bleed: float = 0.35  # 矢量裁切有界墨晕强度 [0, 1]，0 = 无墨晕
-    seed: int = 42  # 局部随机种子 [0, 2^32 - 1]，仅作用于局部 Generator
+    size: float = 4.0  # 整体尺寸，> 0
+    clef_weight: float = 0.28  # 笔画粗细，[0.04, 0.09] × size
+    otter_plumpness: float = 0.7  # 海獭胖瘦，[0, 1]
+    enso_weight: float = 0.35  # 圆环与水纹粗细，[0, 1]
+    dryness: float = 0.35  # 飞白强度，[0, 1]
+    bleed: float = 0.35  # 墨晕强度，[0, 1]
+    seed: int = 42  # 随机种子，[0, 2^32 - 1]
 
     def __post_init__(self) -> None:
         float_fields = ("size", "clef_weight", "otter_plumpness", "enso_weight", "dryness", "bleed")
@@ -70,7 +66,7 @@ class Params:
 
 
 class Palette(NamedTuple):
-    """海獭×海洋水墨语义配色板；is_mono=True 时严格只输出 bg/fur 双色。"""
+    """配色；is_mono=True 时只用 bg/fur 两色。"""
 
     name: str
     bg: str  # 背景底色
@@ -118,18 +114,6 @@ MONO = Palette(
 )
 
 PALETTES: dict[str, Palette] = {
-    "pacific": Palette(
-        name="北太平洋（深棕·银霜·樱贝粉·深海蓝）",
-        bg="#F4F8FB",
-        fur="#28201D",
-        cream="#EFEAE2",
-        shell="#F29CA3",
-        ocean="#1B3F63",
-        accent="#2B7FA6",
-        detail="#14100F",
-        chest="#463731",
-        paw="#735548",
-    ),
     "sunset": Palette(
         name="暖潮落日（可可·奶白·珊瑚粉·潮青）",
         bg="#FCF4E6",
@@ -141,6 +125,18 @@ PALETTES: dict[str, Palette] = {
         detail="#20120B",
         chest="#6A412D",
         paw="#915B3D",
+    ),
+    "pacific": Palette(
+        name="北太平洋（深棕·银霜·樱贝粉·深海蓝）",
+        bg="#F4F8FB",
+        fur="#28201D",
+        cream="#EFEAE2",
+        shell="#F29CA3",
+        ocean="#1B3F63",
+        accent="#2B7FA6",
+        detail="#14100F",
+        chest="#463731",
+        paw="#735548",
     ),
     "mono": MONO,
 }
@@ -163,7 +159,7 @@ def _dir(deg: float) -> np.ndarray:
 
 
 def K(x: float, y: float, a_in: float, a_out: float | None = None, k_in: float = 0.36, k_out: float | None = None):
-    """三次 Bézier 锚点：(x, y, 入切角, 出切角, 入柄长比, 出柄长比)。"""
+    """Bézier 锚点：(x, y, 入切角, 出切角, 入柄长比, 出柄长比)。"""
     return (
         float(x),
         float(y),
@@ -288,7 +284,7 @@ def rounded_rect(x0: float, y0: float, x1: float, y1: float, r: float) -> np.nda
 
 
 def brush_stroke(backbone: np.ndarray, half_widths: np.ndarray, blunt_start: bool = False, blunt_end: bool = False) -> np.ndarray:
-    """将中心骨架折线与半宽分布转为光滑闭合逆时针毛笔轮廓。"""
+    """由中心线和半宽生成闭合的逆时针笔画轮廓。"""
     pts = np.asarray(backbone, dtype=float)
     seg_len = float(np.linalg.norm(pts[-1] - pts[0]))
     min_hw = max(1e-4, 0.004 * seg_len / max(len(pts), 4))
@@ -374,7 +370,7 @@ def _ray_band(poly: np.ndarray, origin, direction) -> tuple[float, float] | None
 
 
 def _dry_streaks(rng, outer: np.ndarray, rays_fn, n: int, length: float, width: float, lanes=(0.24, 0.84)) -> list[np.ndarray]:
-    """在单层逆时针外轮廓内部沿运笔方向生成顺时针飞白镂空子路径。"""
+    """在轮廓内沿笔向生成顺时针飞白镂空。"""
     if n <= 0:
         return []
     poly = flatten(outer, 28)
@@ -416,11 +412,11 @@ def _wobble_blob(rng, cx: float, cy: float, rx: float, ry: float, wobble: float 
     return ensure_ccw(catmull_closed(pts))
 
 
-# ---------------------------------------------------------------- 数据结构与核心约束校验
+# ---------------------------------------------------------------- 数据结构与校验
 
 
 class Layer(NamedTuple):
-    """单个矢量渲染图层。"""
+    """单个图层。"""
 
     role: str
     outers: tuple[np.ndarray, ...]
@@ -431,7 +427,7 @@ class Layer(NamedTuple):
 
 
 class Logo(NamedTuple):
-    """仰泳捧贝海獭左粗柱 × 中音谱号水墨印章结构。"""
+    """Logo 的全部图层与关键位置。"""
 
     name: str
     layers: tuple[Layer, ...]
@@ -455,7 +451,7 @@ def _x_interval_at_y(contours: list[np.ndarray], y_val: float, x_min: float, x_m
 
 
 def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
-    """校验几何闭合性、环绕规则、以及「仰泳捧贝海獭左粗柱 + 细竖画 + 对称双卷谱身 + 圆相外环」核心结构。"""
+    """校验路径闭合、方向与整体结构。"""
     if not logo.layers:
         raise ValueError("Logo 没有任何图层")
 
@@ -559,11 +555,11 @@ def validate_logo(logo: Logo, tol: float = 1e-5) -> None:
         raise ValueError("海獭谱号主体必须收纳在圆相印章外环之内")
 
 
-# ---------------------------------------------------------------- 构型组件：圆相、细竖画、对称双卷谱身与仰泳捧贝海獭
+# ---------------------------------------------------------------- 各部件
 
 
 def _enso_circle(S: float, enso_weight: float, dryness: float, rng: np.random.Generator) -> tuple[np.ndarray, list[np.ndarray]]:
-    """生成左上留白的一笔圆相（Ensō）毛笔外环及其收笔段顺时针飞白镂空。"""
+    """生成圆相外环（左上留缺口）。"""
     start_deg = 148.0
     R = 0.478 * S
     n_pts = 52
@@ -606,7 +602,7 @@ def _clef_scroll_body(
     bleed: float,
     rng: np.random.Generator,
 ) -> dict:
-    """在 [xw, x_max] × [cy - H, cy + H] 内生成上下对称的中音谱号双卷谱身、克制飞白与圆团墨晕。"""
+    """生成右侧上下对称的双卷。"""
     L = x_max - xw
     hl = 0.29 * w
     X = lambda s: xw + s * L  # noqa: E731
@@ -682,11 +678,11 @@ def _clef_scroll_body(
 
 
 def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: float) -> dict:
-    """构造仰泳海獭双爪在胸前抱握的珊瑚粉圆贝：暖棕立体胖前臂 + 外圈完整浅色包边 + 三趾圆爪搭握贝壳。"""
+    """生成胸前的贝壳和抱着它的双爪。"""
     sx = 0.70 * hw_p
     sy = 0.58 * hw_p
 
-    # 饱满浑圆的珊瑚粉贝壳（上半部宽阔圆润，下半部稳稳收在两只胖小手怀抱之中）
+    # 贝壳
     shell_right = chain([
         K(0.0, -0.68 * sy, 0, 0, 0.42, 0.42),
         K(0.72 * sx, -0.36 * sy, 46, 46, 0.38, 0.38),
@@ -697,7 +693,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     ])
     shell_outer = transform(ensure_ccw(join(shell_right, mirror_x_rev(shell_right))), shift=(xc, sh_y))
 
-    # 贝壳内部三道圆头放射肋纹
+    # 贝壳肋纹
     rib_mid = ensure_cw(
         transform(
             brush_stroke(
@@ -718,7 +714,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     rib_r = ensure_cw(transform(rib_r_loc, shift=(xc, sh_y)))
     rib_l = ensure_cw(transform(mirror_x_rev(rib_r_loc), shift=(xc, sh_y)))
 
-    # 圆胖显眼的海獭前臂与圆手套小胖手（比原先放大一倍厚度，从身体两侧微鼓出小手肘向内抱住贝壳！）
+    # 前臂与手
     paw_r_loc = ensure_ccw(closed([
         K(0.24 * hw_p, -0.34 * sy, -92, -82, 0.40, 0.40),  # 抱在贝壳前侧的圆润胖手掌内端
         K(0.62 * hw_p, -0.76 * sy, -6, 20, 0.40, 0.40),  # 饱满圆润的下前臂肚
@@ -728,7 +724,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     ]))
     paws = (transform(paw_r_loc, shift=(xc, sh_y)), transform(mirror_x_rev(paw_r_loc), shift=(xc, sh_y)))
 
-    # 1) 外侧胸毛区的粗奶油白轮廓光圈（包裹整条前臂上下缘，在深色与单色黑胸毛上彻底剥离出手臂形状！）
+    # 1) 手臂浅色描边，与深色胸毛区分
     halo_r_loc = ensure_ccw(closed([
         K(0.32 * hw_p, -0.34 * sy, -92, -82, 0.40, 0.40),
         K(0.64 * hw_p, -0.87 * sy, -6, 20, 0.40, 0.40),
@@ -738,7 +734,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     ]))
     arm_halos = (transform(halo_r_loc, shift=(xc, sh_y)), transform(mirror_x_rev(halo_r_loc), shift=(xc, sh_y)))
 
-    # 2) 搭在亮粉色贝壳上的手掌深色描边衬底（让暖棕色小胖手与粉色贝壳交界处清晰锐利！）
+    # 2) 手掌深色描边，与贝壳区分
     grip_border_r = ensure_ccw(closed([
         K(0.20 * hw_p, -0.34 * sy, -92, -82, 0.40, 0.40),
         K(0.62 * hw_p, -0.80 * sy, -6, 20, 0.40, 0.40),
@@ -748,7 +744,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
     ]))
     grip_borders = (transform(grip_border_r, shift=(xc, sh_y)), transform(mirror_x_rev(grip_border_r), shift=(xc, sh_y)))
 
-    # 3) 小胖手掌前端清晰的三趾指缝线（上下两道饱满浅色指缝刻画出三根圆乎乎的海獭手指！）
+    # 3) 指缝线
     toe1_r = brush_stroke(
         np.array([[0.24 * hw_p, -0.20 * sy], [0.41 * hw_p, -0.15 * sy]]),
         np.array([0.0040 * S, 0.0024 * S]),
@@ -778,7 +774,7 @@ def _scallop_shell_and_paws(xc: float, sh_y: float, hw_p: float, H: float, S: fl
 
 
 def _supine_otter_pillar(f: dict) -> dict:
-    """生成正面仰泳直立捧贝的海獭左粗柱。"""
+    """生成海獭（左粗竖画）。"""
     S, cy, H = f["S"], f["cy"], f["H"]
     xc, pw = f["x_pillar_c"], f["pillar_w"]
     hw_p = 0.5 * pw
@@ -897,7 +893,7 @@ def _supine_otter_pillar(f: dict) -> dict:
 
 
 def _layout_frame(p: Params) -> dict:
-    """计算圆相内三部件（仰泳海獭左粗柱、细竖柱、右双卷谱身）的黄金比例布局。"""
+    """计算海獭、细竖画、双卷三部分的布局。"""
     S = p.size
     cy = 0.038 * S
     clef_h = 0.575 * S
@@ -934,11 +930,11 @@ def _layout_frame(p: Params) -> dict:
     }
 
 
-# ---------------------------------------------------------------- 定稿主生成器
+# ---------------------------------------------------------------- 主生成器
 
 
 def build_logo(p: Params | None = None) -> Logo:
-    """构建定稿海獭×中音谱号水墨印章 Logo（原方案 A：Supine Refined）。"""
+    """生成完整 Logo。"""
     p = Params() if p is None else p
     rng = np.random.default_rng([p.seed, 0xA01])
     f = _layout_frame(p)
@@ -988,7 +984,7 @@ def build_logo(p: Params | None = None) -> Logo:
 
 
 def silhouette(logo: Logo) -> Logo:
-    """去掉飞白镂空与半透明墨晕（保留扇贝放射肋纹以维持掌中贝壳识别度），用于检查实心正负形剪影。"""
+    """去掉飞白和墨晕，得到实心剪影（保留贝壳肋纹）。"""
     clean_layers = tuple(
         (lyr if lyr.tag == "otter_shell" else lyr._replace(holes=()))
         for lyr in logo.layers
@@ -997,7 +993,7 @@ def silhouette(logo: Logo) -> Logo:
     return logo._replace(layers=clean_layers)
 
 
-# ---------------------------------------------------------------- 渲染、预览画廊与导出
+# ---------------------------------------------------------------- 渲染与导出
 
 
 def logo_bbox(logo: Logo) -> tuple[float, float, float, float]:
@@ -1012,7 +1008,7 @@ def square_bbox(bbox: tuple[float, float, float, float], pad: float = 0.09) -> t
 
 
 def draw_logo(ax, logo: Logo, palette: str | Palette = DEFAULT_PALETTE, bbox=None) -> None:
-    """在指定 matplotlib Axes 上绘制水墨海獭谱号印章 Logo。"""
+    """在 Axes 上绘制 Logo。"""
     pal = get_palette(palette)
     x0, y0, x1, y1 = square_bbox(logo_bbox(logo)) if bbox is None else bbox
     ax.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, facecolor=pal.bg, edgecolor="none", zorder=0))
@@ -1047,7 +1043,7 @@ def render(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, fig_size: float
 
 
 def rasterize(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, px: int = 64) -> np.ndarray:
-    """按精确像素尺寸栅格化为 (px, px, 4) uint8 数组。"""
+    """栅格化为 (px, px, 4) uint8 数组。"""
     fig = render(logo, palette, fig_size=1.0)
     fig.set_dpi(px)
     fig.canvas.draw()
@@ -1055,7 +1051,7 @@ def rasterize(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, px: int = 64
 
 
 def compare_figure(p: Params | None = None, palettes=None) -> Figure:
-    """定稿方案在三套保留配色（pacific / sunset / mono）下的并排总览图。"""
+    """各配色并排对比图。"""
     p = Params() if p is None else p
     pal_list = tuple(PALETTES) if palettes is None else tuple(palettes)
     lg = build_logo(p)
@@ -1072,7 +1068,7 @@ def compare_figure(p: Params | None = None, palettes=None) -> Figure:
 
 
 def breakdown_figure(p: Params | None = None, palette: str | Palette = DEFAULT_PALETTE) -> Figure:
-    """五步笔画拆解：1 仰泳海獭左柱 → 2 掌中珊瑚贝与双爪 → 3 细竖画与双卷谱身 → 4 面罩与飞白镂空 → 5 完整印章。"""
+    """五步拆解图：海獭 → 贝壳与双爪 → 细竖画与双卷 → 面部与飞白 → 完成。"""
     p = Params() if p is None else p
     pal = get_palette(palette)
     lg = build_logo(p)
@@ -1137,7 +1133,7 @@ def breakdown_figure(p: Params | None = None, palette: str | Palette = DEFAULT_P
 
 
 def small_scale_figure(p: Params | None = None) -> Figure:
-    """32px / 64px 真实像素栅格化测试图（覆盖 pacific / sunset / mono 三套配色）。"""
+    """32px / 64px 小尺寸预览。"""
     p = Params() if p is None else p
     lg = build_logo(p)
     pal_keys = tuple(PALETTES)
@@ -1155,7 +1151,7 @@ def small_scale_figure(p: Params | None = None) -> Figure:
 
 
 def avatar_geometry(logo: Logo, pad: float = 0.07) -> tuple[tuple[float, float, float, float], MplPath]:
-    """返回头像画幅与圆形裁切路径。"""
+    """返回头像范围与圆形裁切路径。"""
     box = square_bbox(logo_bbox(logo), pad=pad)
     cx, cy = 0.5 * (box[0] + box[2]), 0.5 * (box[1] + box[3])
     rad = 0.488 * (box[2] - box[0])
@@ -1163,7 +1159,7 @@ def avatar_geometry(logo: Logo, pad: float = 0.07) -> tuple[tuple[float, float, 
 
 
 def avatar_axes(ax, logo: Logo) -> tuple[float, float, float, float]:
-    """将 Axes 背景换成圆形裁切路径，使新增图层自动落在圆内，且不覆盖图层自带的墨晕裁切。"""
+    """把 Axes 背景换成圆形，使后续图层裁切在圆内。"""
     box, disc = avatar_geometry(logo)
     clip = PathPatch(disc, facecolor="none", edgecolor="none")
     clip.set_figure(ax.figure)
@@ -1174,7 +1170,7 @@ def avatar_axes(ax, logo: Logo) -> tuple[float, float, float, float]:
 
 
 def render_avatar(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, fig_size: float = 8.0) -> Figure:
-    """导出用独立圆形头像：圆外透明，圆内为配色背景，无标题与预览边框。"""
+    """圆形头像：圆外透明，无标题和边框。"""
     pal = get_palette(palette)
     fig = Figure(figsize=(fig_size, fig_size), facecolor=(0.0, 0.0, 0.0, 0.0))
     FigureCanvasAgg(fig)
@@ -1184,7 +1180,7 @@ def render_avatar(logo: Logo, palette: str | Palette = DEFAULT_PALETTE, fig_size
 
 
 def avatar_figure(p: Params | None = None) -> Figure:
-    """模拟社交主页圆形头像裁切效果（覆盖 pacific / sunset / mono 三套配色）。"""
+    """各配色的圆形头像预览。"""
     p = Params() if p is None else p
     lg = build_logo(p)
     pal_keys = tuple(PALETTES)
@@ -1201,7 +1197,7 @@ def avatar_figure(p: Params | None = None) -> Figure:
 
 
 def export_all(outdir: str | Path = "out", p: Params | None = None) -> dict[str, Path]:
-    """导出 pacific / sunset / mono 三套配色的纯矢量 SVG 与 512px PNG，以及 1024px 圆形头像、对比图、拆解图、头像拼图与小尺寸测试图。"""
+    """导出各配色的 SVG/PNG、圆形头像及预览图。"""
     p = Params() if p is None else p
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
